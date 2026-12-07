@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -61,6 +62,8 @@ class StripeSettings(Strict):
     webhook_secret: Annotated[str, Field(max_length=200, pattern=r"^(whsec_\S+)?$")] = ""
     connected_id: str = ""
     """On the hosted service: the business's own Stripe account (Stripe Connect)."""
+    can_charge: bool = False
+    """On the hosted service: Stripe says it can take payments."""
     grace_days: Annotated[int, Field(ge=0, le=30)] = 3
     ask_terms: bool = False
     business: str = ""
@@ -69,14 +72,71 @@ class StripeSettings(Strict):
     """When Stripe last reported something."""
 
 
-def stripe_settings(conn: sqlite3.Connection) -> StripeSettings:
+def platform_key() -> str:
+    """On the hosted service, where businesses connect their own Stripe accounts to the platform's
+    (Stripe Connect) and paste no keys. Empty anywhere else."""
+    return os.environ.get("MEMBERS_STRIPE_PLATFORM_KEY", "")
+
+
+def saved_settings(conn: sqlite3.Connection) -> StripeSettings:
     result: StripeSettings = get_group(conn, "stripe", StripeSettings)
     return result
 
 
+def stripe_settings(conn: sqlite3.Connection) -> StripeSettings:
+    """What to call Stripe with."""
+    s = saved_settings(conn)
+    if platform_key():
+        return s.model_copy(update={"secret_key": platform_key() if s.connected_id else "", "webhook_secret": ""})
+    return s.model_copy(update={"connected_id": ""})
+
+
 def ready(conn: sqlite3.Connection) -> bool:
     s = stripe_settings(conn)
+    if platform_key():
+        return bool(s.connected_id and s.can_charge)
     return bool(s.secret_key and s.webhook_secret)
+
+
+def onboard(conn: sqlite3.Connection, main: sqlite3.Connection, account_id: str, back: str) -> str:
+    """Hosted: where the business goes to connect (or finish connecting) its own Stripe account."""
+    s = saved_settings(conn)
+    platform = StripeSettings(secret_key=platform_key())
+    try:
+        connected = s.connected_id
+        if not connected:
+            connected = str(call(platform, "POST", "/accounts", {"type": "standard"}, f"account-{account_id}")["id"])
+            with transaction(main):
+                main.execute("INSERT OR REPLACE INTO stripe_accounts VALUES (?, ?)", (connected, account_id))
+            with transaction(conn):
+                _save(conn, s.model_copy(update={"connected_id": connected}))
+        link = call(
+            platform, "POST", "/account_links",
+            {"account": connected, "type": "account_onboarding", "return_url": back, "refresh_url": back},
+        )  # fmt: skip
+    except StripeError as exc:
+        raise ProblemError(502, "stripe", "Couldn't start connecting Stripe", str(exc)) from exc
+    return str(link["url"])
+
+
+def refresh(conn: sqlite3.Connection) -> None:
+    """Hosted: ask Stripe whether the business's account can take payments yet."""
+    s = saved_settings(conn)
+    if not (platform_key() and s.connected_id):
+        return
+    try:
+        who = call(StripeSettings(secret_key=platform_key()), "GET", f"/accounts/{s.connected_id}")
+    except StripeError:
+        return
+    with transaction(conn):
+        name = (who.get("business_profile") or {}).get("name") or s.business
+        _save(conn, s.model_copy(update={"can_charge": bool(who.get("charges_enabled")), "business": str(name)}))
+
+
+def _save(conn: sqlite3.Connection, s: StripeSettings) -> None:
+    from .api.settings import put_group
+
+    put_group(conn, "stripe", s)
 
 
 class StripeError(Exception):
@@ -135,13 +195,13 @@ def price_row(conn: sqlite3.Connection, price_id: str) -> sqlite3.Row | None:
 
 
 def checkout(
-    conn: sqlite3.Connection, price: sqlite3.Row, url: str, account_id: str, member: sqlite3.Row | None
+    conn: sqlite3.Connection, price: sqlite3.Row, url: str, account_id: str, member: sqlite3.Row | None, ref: str = ""
 ) -> str:
     """Start a Checkout. Returns where to send the buyer."""
     s = stripe_settings(conn)
     if not ready(conn):
         raise ProblemError(503, "no-stripe", "This can't be bought just yet", "Payments aren't set up.")
-    meta = {"price": price["id"], "account": account_id}
+    meta = {"price": price["id"], "account": account_id, "ref": ref[:100]}
     item: dict[str, Any] = {
         "currency": price["currency"].lower(),
         "unit_amount": price["amount"],
@@ -243,7 +303,7 @@ def add_months(moment: datetime, months: int) -> datetime:
     raise AssertionError
 
 
-def include(conn: sqlite3.Connection, member_id: str, product_id: str, grant_id: str) -> list[str]:
+def include(conn: sqlite3.Connection, member_id: str, product_id: str, grant_id: str | None) -> list[str]:
     """Call inside a transaction. Give what comes with a product. Returns their names."""
     today = clock.today(conn).isoformat()
     names = []
@@ -282,6 +342,7 @@ class Place:
     conn: sqlite3.Connection
     business: str
     url: str
+    app_url: str = ""
 
 
 def check_signature(payload: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
@@ -298,10 +359,7 @@ def hear(at: Place, event: dict[str, Any]) -> None:
     conn, kind, obj = at.conn, str(event["type"]), event["data"]["object"]
     with transaction(conn):
         fresh = conn.execute("INSERT OR IGNORE INTO stripe_events VALUES (?, ?)", (event["id"], now())).rowcount
-        s = stripe_settings(conn)
-        from .api.settings import put_group
-
-        put_group(conn, "stripe", s.model_copy(update={"heard_at": now()}))
+        _save(conn, saved_settings(conn).model_copy(update={"heard_at": now()}))
         if not fresh:
             return
         conn.execute("DELETE FROM stripe_events WHERE at < ?", (access.utc_in(days=-90),))
@@ -370,7 +428,7 @@ def _order(
         ),
     )
     if amount:
-        events.emit(conn, "members.sale_paid", sale(conn, order_id), f"/members/{member_id}")
+        events.emit(conn, "sale.paid", sale(conn, order_id), f"/members/{member_id}")
     return order_id
 
 
@@ -380,7 +438,7 @@ def sale(conn: sqlite3.Connection, order_id: str) -> dict[str, Any]:
         "person": events.person(conn, o["member_id"]),
         "product": events.product(conn, o["product_id"]),
         "order": {"id": o["id"], "amount": o["amount"] / 100, "currency": o["currency"], "refunded": o["refunded"] / 100,
-                  "paid_at": o["created_at"], "stripe_payment": o["payment_intent"]},
+                  "paid_at": o["created_at"], "stripe_payment": o["payment_intent"], "ref": o["ref"]},
     }  # fmt: skip
 
 
@@ -402,9 +460,28 @@ def _bought(at: Place, session: dict[str, Any]) -> None:
     )  # fmt: skip
     if order_id is None:
         return
+    ref = str((session.get("metadata") or {}).get("ref", ""))
+    conn.execute("UPDATE orders SET ref = ? WHERE id = ?", (ref, order_id))
+    product = conn.execute("SELECT * FROM products WHERE id = ?", (price["product_id"],)).fetchone()
+    if product["maker_url"]:
+        _order_made(at, product, order_id, member_id, ref)
+        return
     ends = access.utc_in(days=price["access_days"]) if price["access_days"] else None
     grant_id = access.give(conn, member_id, price["product_id"], "stripe", ends, order_id=order_id)
     _welcome(at, member_id, price["name"], include(conn, member_id, price["product_id"], grant_id))
+
+
+def _order_made(at: Place, product: sqlite3.Row, order_id: str, member_id: str, ref: str) -> None:
+    """Something made to order: its maker is asked for it, and it's theirs when it's delivered."""
+    from . import deliveries, mailout
+
+    deliveries.ask_maker(at.conn, "report.ordered", product, order_id, member_id, ref, at.app_url)
+    include(at.conn, member_id, product["id"], None)
+    email = at.conn.execute("SELECT email FROM members WHERE id = ?", (member_id,)).fetchone()["email"]
+    mailout.queue(
+        at.conn, email, f"We're making your {product['name']}",
+        f"Thank you. We're making your {product['name']} now, and we'll email you when it's ready.\n\n{at.business}\n",
+    )  # fmt: skip
 
 
 def _subscription(at: Place, stripe_id: str, price: sqlite3.Row, member_id: str) -> sqlite3.Row:
@@ -594,7 +671,7 @@ def note_refund(conn: sqlite3.Connection, order: sqlite3.Row, amount: int, whole
     )
     if whole:
         take_back(conn, order, "refund")
-    events.emit(conn, "members.sale_refunded", sale(conn, order["id"]), f"/members/{order['member_id']}")
+    events.emit(conn, "sale.refunded", sale(conn, order["id"]), f"/members/{order['member_id']}")
 
 
 def _disputed(conn: sqlite3.Connection, dispute: dict[str, Any]) -> None:
@@ -709,7 +786,7 @@ JOBS.append(Job("billing", 60, run))
 
 def connect_key(conn: sqlite3.Connection, secret_key: str, hook_url: str) -> StripeSettings:
     """Check a secret key and have Stripe report to this address. The settings to save."""
-    s = StripeSettings(**{**stripe_settings(conn).model_dump(), "secret_key": secret_key})
+    s = StripeSettings(**{**saved_settings(conn).model_dump(), "secret_key": secret_key, "connected_id": ""})
     try:
         who = call(s, "GET", "/account")
     except StripeError as exc:

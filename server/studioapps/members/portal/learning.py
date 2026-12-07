@@ -9,11 +9,11 @@ from typing import Annotated, Any
 from fastapi import Form
 from fastapi.responses import RedirectResponse, Response
 
-from .. import access, certificate, content, courses, mailout, sessions, storage
+from .. import access, certificate, content, courses, events, mailout, sessions, storage
 from ..db import now, transaction
 from ..errors import ProblemError
 from ..ids import new_id
-from . import C, Csrf, routes, throttled
+from . import C, Csrf, routes, staff_emails, throttled
 
 
 def announcements(conn: sqlite3.Connection, member_id: str) -> list[sqlite3.Row]:
@@ -163,25 +163,15 @@ def ask(ctx: C, lesson_id: str, question: Annotated[str, Form(max_length=4000)] 
                 (new_id("question"), member["id"], lesson_id, words, now()),
             )
             who = member["name"] or member["email"]
-            for to in _staff(ctx):
+            for to in staff_emails(ctx):
                 mailout.queue(
                     ctx.conn, to, f"Question from {who}: {this.title}",
                     f"{who} asked about “{this.title}” in {found.row['title']}:\n\n{words}\n\nReply to this email to answer them.\n",
                     reply_to=member["email"],
                 )  # fmt: skip
+            data = {"person": events.person(ctx.conn, member["id"]), "lesson": this.title, "question": words}
+            events.emit(ctx.conn, "question.asked", data, "/content?tab=questions")
     return ctx.go(f"/lesson/{lesson_id}?asked=1")
-
-
-def _staff(ctx: C) -> list[str]:
-    """Where questions go: the support address, or else the owners."""
-    if ctx.look.support_email:
-        return [ctx.look.support_email]
-    rows = ctx.main.execute(
-        "SELECT u.email FROM users u JOIN account_members m ON m.user_id = u.id"
-        " WHERE m.account_id = ? AND m.role = 'owner' AND u.active = 1",
-        (ctx.where.account_id,),
-    )
-    return [r["email"] for r in rows]
 
 
 @routes.get("/try/{lesson_id}")

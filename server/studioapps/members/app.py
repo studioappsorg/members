@@ -20,7 +20,9 @@ from .api import (
     content,
     courses,
     dashboard,
+    deliveries,
     files,
+    importer,
     keys,
     members,
     products,
@@ -28,6 +30,7 @@ from .api import (
     settings,
     system,
     users,
+    webhooks,
 )
 from .config import Settings
 from .db import migrate
@@ -50,6 +53,9 @@ FEATURES = [
     sessions,
     dashboard,
     billing,
+    deliveries,
+    webhooks,
+    importer,
     members,
 ]
 

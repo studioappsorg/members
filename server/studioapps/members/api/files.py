@@ -55,7 +55,7 @@ def view(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
 @router.get("/files", summary="Files")
 def list_files(conn: Db, _: ReadKey, pictures: bool = False) -> dict[str, Any]:
     rows = conn.execute(
-        "SELECT * FROM files WHERE version_id IS NOT NULL AND deleted_at IS NULL AND public = ? ORDER BY title",
+        "SELECT * FROM files WHERE version_id IS NOT NULL AND deleted_at IS NULL AND member_id IS NULL AND public = ? ORDER BY title",
         (int(pictures),),
     ).fetchall()
     return {"data": [view(conn, r) for r in rows]}

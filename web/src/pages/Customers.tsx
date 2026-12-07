@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { formatDay } from '../accountSettings';
-import { api, type Certificate, type Customer, type CustomerDetail, type Holding, type Order, type Product } from '../api';
+import { api, apiUrl, type Certificate, type Customer, type CustomerDetail, type Delivery, type Holding, type Order, type Product } from '../api';
 import { useTitle } from '../hooks';
 import { OrderList } from '../orders';
 import { Link, navigate } from '../router';
@@ -25,7 +25,7 @@ export function Customers() {
   const all = list.items.length > 0 && list.items.every((m) => chosen.includes(m.id));
   return (
     <>
-      <PageHeader title="Members" intro="Your customers, and what each can open." actions={<Button variant="primary" onClick={() => setAdding(!adding)}>Add a member</Button>} />
+      <PageHeader title="Members" intro="Your customers, and what each can open." actions={<><Link href="/members/import" class="btn">Import</Link><Button variant="primary" onClick={() => setAdding(!adding)}>Add a member</Button></>} />
       {adding && <NewMember onCancel={() => setAdding(false)} />}
       <div class="toolbar">
         <input class="search" type="search" placeholder="Find by name or email" aria-label="Find a member" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
@@ -127,6 +127,7 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
         <Details key={m.id} m={m} onSaved={reload} />
         <Payments m={m} reload={reload} />
         <Certificates m={m} />
+        <Reports m={m} />
         <section class="card">
           <h2 class="card__title">History</h2>
           {m.history.length === 0 && <p class="muted">Nothing yet.</p>}
@@ -134,6 +135,10 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
             <li key={h.id}><span><strong>{h.product}</strong> {h.action}{h.detail && <span class="muted"> ({h.detail})</span>}<div class="muted small">{h.by_name} · {formatDate(h.at)}</div></span></li>
           ))}</ul>
         </section>
+      </div>
+      <div class="danger-zone row-actions">
+        <a class="btn" href={apiUrl(`/members/${m.id}/export`)} download={`${m.email}.json`}>Download their data</a>
+        <Button variant="danger" onClick={() => { if (confirm(`Delete ${m.name || m.email}? Their access, progress and files go for good, and Stripe stops charging them. Their payments stay in your records without their name.`)) void api(`/members/${m.id}`, 'DELETE').then(() => navigate('/members')).catch((e) => setMessage({ tone: 'error', text: describe(e) })); }}>Delete this member</Button>
       </div>
     </>
   );
@@ -241,4 +246,12 @@ function Certificates({ m }: { m: CustomerDetail }) {
         </span></li>
     ))}</ul></section>
   );
+}
+
+function Reports({ m }: { m: CustomerDetail }) {
+  const [result] = useLoad(() => api<{ data: Delivery[] }>(`/deliveries?member=${m.id}`), [m.id]);
+  if (result.state !== 'ready' || result.data.data.length === 0) return null;
+  return <section class="card"><h2 class="card__title">Made for them</h2><ul class="plain-list">{result.data.data.map((d) => (
+    <li key={d.id}><span>{d.title}<div class="muted small">Order {d.order_ref} · {formatDate(d.created_at)}</div></span><span class="muted small">{d.asked_at ? 'Waiting for a new copy' : d.gone_at ? 'Copy deleted' : 'In their library'}</span></li>
+  ))}</ul></section>;
 }

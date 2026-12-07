@@ -10,7 +10,7 @@
 {% elif not prices %}<p class="quiet">This can't be bought just yet.</p>
 {% else %}{% for p, words in prices %}
 <form class="card offer" method="post" action="{{ base }}/buy/{{ product.slug }}">
-  <input type="hidden" name="price" value="{{ p.id }}">
+  <input type="hidden" name="price" value="{{ p.id }}">{% if ref %}<input type="hidden" name="ref" value="{{ ref }}">{% endif %}
   <strong>{{ words }}</strong>
   {% if p.kind == 'free' and not member %}<label>Your email address<input type="email" name="email" required autocomplete="email"></label>{% endif %}
   <button class="button">{{ 'Get it' if p.kind == 'free' else 'Start' if p.trial_days else 'Buy' }}</button>

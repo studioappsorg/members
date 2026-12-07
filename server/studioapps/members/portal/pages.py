@@ -6,9 +6,9 @@ import sqlite3
 from typing import Annotated
 
 from fastapi import Form
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
-from .. import access, audit, content, courses, sessions, storage
+from .. import access, audit, content, courses, deliveries, sessions, storage
 from ..accounts import token_hash
 from ..db import now, transaction
 from ..errors import ProblemError
@@ -20,6 +20,7 @@ from . import (
     routes,
     save_zone,
     send_code,
+    staff_emails,
     start_session,
     throttled,
     visitor_ip,
@@ -32,13 +33,14 @@ Text = Annotated[str, Form(max_length=400)]
 def library(ctx: C) -> Response:
     member = ctx.need()
     held = access.holdings(ctx.conn, member["id"])
-    mine = [h for h in held if h["state"] == "active"]
+    mine = [h for h in held if h["state"] == "active" and h["source"] != "delivery"]
     certs = ctx.conn.execute(
         "SELECT * FROM certificates WHERE member_id = ? AND revoked_at IS NULL ORDER BY issued_at DESC", (member["id"],)
     ).fetchall()
     return ctx.page(
         "library.html",
         certs=certs,
+        reports=deliveries.mine(ctx.conn, member["id"]),
         memberships=[h for h in mine if h["type"] == "membership" and not h["permanent"]],
         purchases=[h for h in mine if not (h["type"] == "membership" and not h["permanent"])],
         past=[{**h, "renew": on_sale(ctx, h["product_id"])} for h in held if h["state"] == "ended"],
@@ -311,3 +313,35 @@ def picture(ctx: C, file_id: str) -> Response:
             storage.link(ctx.conn, row, ctx.base, True), 302, headers={"Cache-Control": "max-age=600"}
         )
     return _send(ctx, row, True, "public, max-age=86400")
+
+
+@routes.post("/report/{delivery_id}/again")
+def another_copy(ctx: C, delivery_id: str, csrf: Csrf = "") -> Response:
+    member = ctx.change(csrf)
+    with transaction(ctx.conn):
+        row = next((d for d in deliveries.mine(ctx.conn, member["id"]) if d["id"] == delivery_id), None)
+        if row is None:
+            raise ProblemError(404, "not-found", "That isn't here")
+        whole = ctx.conn.execute("SELECT * FROM deliveries WHERE id = ?", (delivery_id,)).fetchone()
+        deliveries.want_again(ctx.conn, whole, ctx.where.app_url or ctx.settings.app_url, staff_emails(ctx))
+    return ctx.go("/library")
+
+
+@routes.get("/have/{slug}")
+def have(ctx: C, slug: str) -> Response:
+    """For a page on the same site (a members-only section in Pages): does whoever's looking have it?"""
+    row = ctx.conn.execute("SELECT id FROM products WHERE slug = ?", (slug,)).fetchone()
+    has = bool(ctx.member is not None and row is not None and access.can_use(ctx.conn, ctx.member["id"], [row["id"]]))
+    return JSONResponse({"signed_in": ctx.member is not None, "has": has}, headers={"Cache-Control": "no-store"})
+
+
+@routes.get("/my-data")
+def my_data(ctx: C) -> Response:
+    """Everything kept about the member, for them to keep."""
+    from .. import privacy
+
+    member = ctx.need()
+    name = storage.disposition(f"{ctx.business} - my data.json", False)
+    return JSONResponse(
+        privacy.export(ctx.conn, member["id"]), headers={"Content-Disposition": name, "Cache-Control": "no-store"}
+    )

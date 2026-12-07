@@ -178,12 +178,13 @@ def tick(conn: sqlite3.Connection, member: sqlite3.Row, step_id: str, business: 
     course = load(conn, programme_id, member["id"])
     if course is None or not course.complete or was is None or was.complete:
         return None
-    events.emit(
-        conn, "members.course_completed",
-        {"person": events.person(conn, member["id"]), "course": {"id": programme_id, "title": course.row["title"]}},
-        f"/members/{member['id']}",
-    )  # fmt: skip
-    return award(conn, member, course.row, business, url) if course.row["certificate"] else None
+    cert = award(conn, member, course.row, business, url) if course.row["certificate"] else None
+    data = {
+        "person": events.person(conn, member["id"]), "course": {"id": programme_id, "title": course.row["title"]},
+        "certificate_url": f"{url}/certificate/{cert}" if cert else "",
+    }  # fmt: skip
+    events.emit(conn, "course.completed", data, f"/members/{member['id']}")
+    return cert
 
 
 def award(conn: sqlite3.Connection, member: sqlite3.Row, programme: sqlite3.Row, business: str, url: str) -> str:

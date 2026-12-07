@@ -21,7 +21,7 @@ def for_hub(conn: sqlite3.Connection, q: str, prefix: str, limit: int) -> list[d
             "link": f"{prefix}/members/{r['id']}",
         }
         for r in conn.execute(
-            "SELECT id, name, email FROM members WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'"
+            "SELECT id, name, email FROM members WHERE deleted_at IS NULL AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\')"
             " ORDER BY name LIMIT ?",
             (like, like, limit),
         )

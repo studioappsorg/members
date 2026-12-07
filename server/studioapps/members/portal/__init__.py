@@ -355,3 +355,15 @@ def path_base(settings: Settings, where: Place) -> str:
         if not (first and first[0].account_id == where.account_id):
             return f"{settings.prefix}/a/{where.account_id}/my"
     return f"{settings.prefix}/my"
+
+
+def staff_emails(ctx: Ctx) -> list[str]:
+    """Where questions go: the support address, or else the owners."""
+    if ctx.look.support_email:
+        return [ctx.look.support_email]
+    rows = ctx.main.execute(
+        "SELECT u.email FROM users u JOIN account_members m ON m.user_id = u.id"
+        " WHERE m.account_id = ? AND m.role = 'owner' AND u.active = 1",
+        (ctx.where.account_id,),
+    )
+    return [r["email"] for r in rows]

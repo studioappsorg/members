@@ -23,7 +23,7 @@ LIMIT = 2 << 30  # 2 GB
 @router.get("/backup", summary="Download a backup of this account", response_class=FileResponse)
 def download(request: Request, who: OwnerReadKey) -> FileResponse:
     assert who.account_id is not None
-    folder = Path(tempfile.mkdtemp(prefix="cs-backup-"))
+    folder = Path(tempfile.mkdtemp(prefix="mb-backup-"))
     path = backup.account_archive(request.app.state.settings, who.account_id, folder)
     return FileResponse(
         path,

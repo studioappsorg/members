@@ -104,7 +104,7 @@ export type ProductType = 'membership' | 'digital' | 'bundle';
 export interface Product {
   id: string; name: string; slug: string; type: ProductType; summary: string; description: string; image_url: string;
   status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number;
-  max_downloads: number | null; download_days: number | null;
+  maker_url: string; max_downloads: number | null; download_days: number | null;
 }
 
 export interface Holding {
@@ -170,3 +170,7 @@ export interface Announcement { id: string; title: string; body: string; product
 export interface Question { id: string; member_id: string; name: string; email: string; lesson: string; body: string; created_at: string }
 export interface Certificate { id: string; name: string; course: string; issued_at: string; revoked_at: string | null; reason: string }
 export interface CertTemplate { heading: string; wording: string; signer: string; signature_file: string; logo_file: string }
+
+export interface ImportResult { members: number; products: Record<string, number>; problems: Array<{ line: number; problem: string }>; problem_count: number; added?: number; given?: number }
+export interface Webhook { id: string; url: string; events: string[]; last: { status: string; last_error: string } | null; secret?: string }
+export interface Delivery { id: string; order_ref: string; title: string; created_at: string; gone_at: string | null; asked_at: string | null }

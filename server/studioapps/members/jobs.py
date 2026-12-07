@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import access, billing, mailout, sessions
+from . import access, billing, deliveries, events, mailout, sessions
 from .worker import JOBS
 
-__all__ = ["JOBS", "access", "billing", "mailout", "sessions"]
+__all__ = ["JOBS", "access", "billing", "deliveries", "events", "mailout", "sessions"]

@@ -44,6 +44,12 @@ def file_products(conn: sqlite3.Connection, member_id: str, file_id: str) -> set
     ):
         if r[0] in mine:
             found.add(r[0])
+    for r in conn.execute(
+        f"SELECT d.product_id FROM deliveries d JOIN grants g ON g.id = d.grant_id"
+        f" WHERE d.file_id = :f AND d.member_id = :m AND {access.LIVE}",
+        {"f": file_id, "m": member_id, "now": now()},
+    ):
+        found.add(r[0])
     from . import courses
 
     for r in conn.execute("SELECT lesson_id FROM steps WHERE file_id = ?", (file_id,)).fetchall():

@@ -5,6 +5,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from . import access
+
 
 def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
@@ -14,7 +16,24 @@ def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix
             text = one if count == 1 else many.format(count)
             items.append({"key": key, "text": text, "count": count, "link": prefix + link, "level": level})
 
+    asked = conn.execute("SELECT COUNT(*) FROM questions WHERE answered = 0").fetchone()[0]
+    add("questions", asked, "1 question from a lesson", "{} questions from lessons", "/content?tab=questions")
+    wanted = conn.execute("SELECT COUNT(*) FROM deliveries WHERE asked_at < ?", (access.utc_in(days=-1),)).fetchone()[0]
+    add(
+        "copies",
+        wanted,
+        "1 member is waiting for a new copy of a report",
+        "{} members are waiting for new copies",
+        "/members",
+    )
+    unpaid = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE status = 'problem'").fetchone()[0]
+    add("renewals", unpaid, "1 membership renewal failed", "{} membership renewals failed", "/dashboard")
     if owner:
+        stuck = conn.execute("SELECT COUNT(*) FROM outgoing WHERE status = 'failed'").fetchone()[0]
+        add("webhooks", stuck, "1 webhook couldn't be delivered", "{} webhooks couldn't be delivered", "/settings")
+        stop = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE must_cancel = 1").fetchone()[0]
+        add("charging", stop, "Stripe hasn't been told to stop a payment yet", "Stripe hasn't been told to stop {} payments yet",
+            "/settings", "urgent")  # fmt: skip
         failed = conn.execute("SELECT COUNT(*) FROM mail_queue WHERE status = 'failed'").fetchone()[0]
         add("email-failed", failed, "1 email to a member couldn't be sent", "{} emails to members couldn't be sent",
             "/settings", "urgent")  # fmt: skip

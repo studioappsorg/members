@@ -25,6 +25,7 @@ from typing import Any
 from . import tenancy
 from .config import APP_FOLDER, Place, Settings
 from .db import connect, now, transaction
+from .eventlist import EVENTS
 from .ids import new_id
 
 log = logging.getLogger("members.hub")
@@ -32,9 +33,10 @@ log = logging.getLogger("members.hub")
 KEEP = timedelta(days=1)
 RETRY_AFTER = (5, 15, 60, 300, 900, 3600)  # seconds after each failed try; the last one repeats
 
-PERSON_EXAMPLE: dict[str, Any] = {"email": "sam@example.com", "name": "Sam Lee"}
-
-MANIFEST_EVENTS: list[dict[str, Any]] = []
+MANIFEST_EVENTS: list[dict[str, Any]] = [
+    {"type": kind, "summary": words, "feed": feed, "example": example}
+    for kind, (words, feed, example) in EVENTS.items()
+]
 
 _TYPES = frozenset(e["type"] for e in MANIFEST_EVENTS)
 

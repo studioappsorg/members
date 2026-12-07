@@ -92,7 +92,7 @@ def read_settings(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
     hub = _hub(request)
     return {
         "general": general(conn).model_dump(),
-        "role_names": {"owner": "Owner", "user": role_names(conn).user or ("Member" if hub else "User")},
+        "role_names": {"owner": "Owner", "user": role_names(conn).user or "User"},
         "locked": shared.locked(conn, hub),
     }
 

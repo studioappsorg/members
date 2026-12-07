@@ -72,7 +72,7 @@ def parse_scopes(value: str) -> frozenset[str]:
 
 def create_key(conn: sqlite3.Connection, account_id: str, name: str, scopes: frozenset[str]) -> NewKey:
     """`conn` is the main database. The key works on one account."""
-    token = "cs_" + secrets.token_urlsafe(32)
+    token = "mb_" + secrets.token_urlsafe(32)
     key_id = new_id("api_key")
     conn.execute(
         "INSERT INTO api_keys (id, account_id, name, prefix, key_hash, scopes, created_at)"

@@ -9,7 +9,7 @@ gateway adds X-Studio-* headers saying which account and person a request is for
   folder, `<data>/<account>/members/` (its database and backups), made the first time it's
   needed; logins, sessions and API keys stay in the app's folder, `<data>/_apps/members/`;
 - knows people by the hub's id, adding anyone it hasn't met yet as they arrive, with the hub's
-  role for them: Owner, or Member (a "user" in Members's own terms);
+  role for them: Owner or User;
 - gives each person one Members session per account, kept by the server and never sent to the
   browser, so the rest of the app (the security token included) works as it does alone;
 - leaves logging in, passwords, adding or removing people and making accounts to the hub;
@@ -65,7 +65,7 @@ SLUG = APP_FOLDER
 
 ROLES = [
     {"id": "owner", "name": "Owner"},
-    {"id": "member", "name": "Member"},
+    {"id": "user", "name": "User"},
 ]
 
 MANIFEST: dict[str, Any] = {
@@ -74,7 +74,7 @@ MANIFEST: dict[str, Any] = {
     "version": __version__,
     "contract": 2,
     "roles": ROLES,
-    "default_role": "member",
+    "default_role": "user",
     "port": 8080,
     # What works without a StudioHub sign-in: the member area. Members are customers, with a
     # sign-in of their own, and the hub never knows about them.
@@ -94,6 +94,13 @@ MANIFEST: dict[str, Any] = {
     "stats": [
         {"id": "members", "label": "Members", "format": "number", "link": f"/{SLUG}/members"},
         {"id": "new_members_week", "label": "New members this week", "format": "number", "link": f"/{SLUG}/members"},
+        {
+            "id": "taken_month",
+            "label": "Taken this month",
+            "format": "money",
+            "link": f"/{SLUG}/dashboard",
+            "roles": ["owner"],
+        },
     ],
 }
 
@@ -110,12 +117,12 @@ ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
 
 
 def role_here(hub_role: str) -> str:
-    """The hub's role as Members's: owner, or user (the hub's Member)."""
+    """The hub's role as Members's: owner, or user."""
     return "owner" if hub_role == "owner" else "user"
 
 
 def _hub_role(role: str) -> str:
-    return "owner" if role == "owner" else "member"
+    return "owner" if role == "owner" else "user"
 
 
 def _iso(moment: datetime) -> str:
@@ -313,7 +320,7 @@ def session_for(settings: Settings, account_id: str, headers: dict[str, str]) ->
         return None
     email = headers.get("x-studio-email", "").strip().lower()
     name = unquote(headers.get("x-studio-name", ""))
-    role = role_here(headers.get("x-studio-role", "member"))
+    role = role_here(headers.get("x-studio-role", "user"))
     csrf = headers.get("x-studio-csrf", "") or secrets.token_urlsafe(24)
     main = _main(settings)
     try:
@@ -553,7 +560,7 @@ class UserDocument(BaseModel):
     userName: Annotated[str, Field(min_length=3, max_length=320)]  # SCIM's name for it
     name: dict[str, str] = Field(default_factory=dict)
     active: bool = True
-    role: str = "member"
+    role: str = "user"
 
 
 class Provision(BaseModel):
@@ -636,16 +643,26 @@ def keep_settings_current(settings: Settings, stop: threading.Event, every: floa
             return
 
 
-def stats(settings: Settings, account_id: str) -> dict[str, int]:
-    """Figures for StudioHub's Home, by the ids the manifest lists: {"people": 120, ...}."""
+def stats(settings: Settings, account_id: str) -> dict[str, Any]:
+    """Figures for StudioHub's Home, by the ids the manifest lists."""
+    from .api.billing import month_start
+    from .api.settings import general
+    from .portal import money
+
     conn = connect(tenancy.place(settings, account_id).database_path)
     try:
         week = _iso(datetime.now(UTC) - timedelta(days=7))
-        figures = {
-            "members": "SELECT COUNT(*) FROM members",
-            "new_members_week": "SELECT COUNT(*) FROM members WHERE created_at >= :week",
+        everyone = "SELECT COUNT(*) FROM members WHERE deleted_at IS NULL"
+        currency = general(conn).currency
+        taken = conn.execute(
+            "SELECT COALESCE(SUM(amount - refunded), 0) FROM orders WHERE created_at >= ? AND currency = ?",
+            (month_start(conn), currency),
+        ).fetchone()[0]
+        return {
+            "members": conn.execute(everyone).fetchone()[0],
+            "new_members_week": conn.execute(f"{everyone} AND created_at >= ?", (week,)).fetchone()[0],
+            "taken_month": {"value": taken / 100, "text": money(taken, currency)},
         }
-        return {stat: int(conn.execute(sql, {"week": week}).fetchone()[0]) for stat, sql in figures.items()}
     finally:
         conn.close()
 

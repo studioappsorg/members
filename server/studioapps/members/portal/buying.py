@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Form, Request
 from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import access, billing
+from .. import access, billing, tenancy
 from ..api.members import find_or_create
-from ..db import transaction
+from ..db import connect, transaction
 from ..errors import ProblemError
-from . import C, Csrf, money, routes, send_link, throttled, visitor_ip
+from . import C, Csrf, home_url, money, routes, send_link, throttled, visitor_ip
 
 
 def price_words(p: sqlite3.Row) -> str:
@@ -28,7 +29,7 @@ def price_words(p: sqlite3.Row) -> str:
 
 
 @routes.get("/buy/{slug}")
-def offer(ctx: C, slug: str, price: str = "") -> Response:
+def offer(ctx: C, slug: str, price: str = "", ref: str = "") -> Response:
     row = ctx.conn.execute("SELECT * FROM products WHERE slug = ? AND status = 'live'", (slug,)).fetchone()
     if row is None:
         raise ProblemError(404, "not-found", "That isn't for sale")
@@ -45,12 +46,16 @@ def offer(ctx: C, slug: str, price: str = "") -> Response:
     if ctx.member is not None:
         held = next((h for h in access.holdings(ctx.conn, ctx.member["id"]) if h["product_id"] == row["id"]), None)
     owned = held is not None and held["state"] == "active" and (held["permanent"] or held.get("billing") == "charging")
-    return ctx.page("buy.html", product=row, prices=[(p, price_words(p)) for p in prices], owned=owned)
+    return ctx.page("buy.html", product=row, prices=[(p, price_words(p)) for p in prices], owned=owned, ref=ref[:100])
 
 
 @routes.post("/buy/{slug}")
 def buy(
-    ctx: C, slug: str, price: Annotated[str, Form()] = "", email: Annotated[str, Form(max_length=254)] = ""
+    ctx: C,
+    slug: str,
+    price: Annotated[str, Form()] = "",
+    ref: Annotated[str, Form(max_length=100)] = "",
+    email: Annotated[str, Form(max_length=254)] = "",
 ) -> Response:
     row = billing.price_row(ctx.conn, price)
     if row is None or not row["active"] or row["status"] != "live" or row["slug"] != slug:
@@ -62,7 +67,7 @@ def buy(
     if row["kind"] != "free":
         if ctx.member is not None and billing.current_subscription(ctx.conn, ctx.member["id"], row["product_id"]):
             raise ProblemError(409, "have-it", "You already have this", "Change how you pay from your account page.")
-        return RedirectResponse(billing.checkout(ctx.conn, row, ctx.url, ctx.where.account_id, ctx.member), 303)
+        return RedirectResponse(billing.checkout(ctx.conn, row, ctx.url, ctx.where.account_id, ctx.member, ref), 303)
     return _free(ctx, row, email)
 
 
@@ -103,5 +108,37 @@ async def stripe_webhook(ctx: C, request: Request) -> Response:
     secret = billing.stripe_settings(ctx.conn).webhook_secret
     if not billing.check_signature(payload, request.headers.get("stripe-signature", ""), secret):
         return Response("Bad signature", 400)
-    await run_in_threadpool(billing.hear, billing.Place(ctx.conn, ctx.business, ctx.url), billing.parse(payload))
+    await run_in_threadpool(
+        billing.hear, billing.Place(ctx.conn, ctx.business, ctx.url, ctx.where.app_url), billing.parse(payload)
+    )
     return Response(status_code=204)
+
+
+@routes.post("/stripe/connect")
+async def stripe_connect(ctx: C, request: Request) -> Response:
+    """Hosted: Stripe reports every connected business's sales to this one address. Its signature says
+    it's Stripe, and the report says whose it is; whose address it came to doesn't matter."""
+    payload = await request.body()
+    if not billing.check_signature(
+        payload, request.headers.get("stripe-signature", ""), os.environ.get("MEMBERS_STRIPE_CONNECT_SECRET", "")
+    ):
+        return Response("Bad signature", 400)
+    event = billing.parse(payload)
+    row = ctx.main.execute(
+        "SELECT account_id FROM stripe_accounts WHERE connected_id = ?", (event.get("account", ""),)
+    ).fetchone()
+    if row is not None:
+        await run_in_threadpool(_hear_for, ctx, row["account_id"], event)
+    return Response(status_code=204)
+
+
+def _hear_for(ctx: C, account_id: str, event: dict[str, Any]) -> None:
+    where = tenancy.place(ctx.settings, account_id)
+    conn = connect(where.database_path)
+    try:
+        business = tenancy.get(ctx.main, account_id)["name"] or "Members"
+        billing.hear(billing.Place(conn, business, home_url(ctx.settings, where), where.app_url), event)
+        if event.get("type") == "account.updated":
+            billing.refresh(conn)
+    finally:
+        conn.close()

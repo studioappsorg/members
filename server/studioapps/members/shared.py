@@ -124,7 +124,7 @@ def offered(conn: sqlite3.Connection, account_name: str, hub_name: str) -> dict[
         }  # fmt: skip
     user_role = own.role_names(conn).user
     if user_role and s.source("roles") != "hub":
-        found["roles"] = {"names": {APP_FOLDER: {"member": user_role}}}
+        found["roles"] = {"names": {APP_FOLDER: {"user": user_role}}}
     return found
 
 
@@ -150,7 +150,7 @@ def apply(main: sqlite3.Connection, conn: sqlite3.Connection, account_id: str, d
             own.put_group(conn, "general", own.general(conn).model_copy(update=fields))
         if "roles" in changed:
             names: RoleNames = s.get("roles")
-            own.put_group(conn, "roles", own.RoleNamesIn(user=names.name(APP_FOLDER, "member", "")))
+            own.put_group(conn, "roles", own.RoleNamesIn(user=names.name(APP_FOLDER, "user", "")))
         # The account's name is in the main database: set before this commits, so a failure
         # there leaves this version unseen and it's asked for again.
         name = _business_name(s.get("profile")) if "profile" in changed else ""

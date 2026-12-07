@@ -8,6 +8,7 @@ import { useTitle } from '../hooks';
 import { EmailCard } from './SettingsEmail';
 import { FilesCard } from './SettingsFiles';
 import { CertificateCard } from './SettingsCertificate';
+import { ReportsCard, WebhooksCard } from './SettingsApps';
 import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
@@ -29,6 +30,8 @@ const SECTIONS: Array<[string, string, () => JSX.Element]> = [
   ['set-payments', 'Payments', () => <StripeCard />],
   ['set-email', 'Email', () => <EmailCard />],
   ['set-files', 'Files', () => <FilesCard />],
+  ['set-reports', 'Reports', () => <ReportsCard />],
+  ['set-hooks', 'Webhooks', () => <WebhooksCard />],
   ['set-keys', 'API keys', () => <ApiKeys />],
   ['set-backups', 'Backups', () => <BackupCard />],
 ];

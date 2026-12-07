@@ -220,8 +220,8 @@ def test_the_page_loads_the_hubs_bar(app: TestClient) -> None:
 def test_the_manifest(app: TestClient) -> None:
     manifest = app.get("/_studio/manifest").json()
     assert manifest["slug"] == "members" and manifest["contract"] == 2
-    assert [r["id"] for r in manifest["roles"]] == ["owner", "member"]
-    assert manifest["default_role"] == "member"
+    assert [r["id"] for r in manifest["roles"]] == ["owner", "user"]
+    assert manifest["default_role"] == "user"
     assert manifest["public_paths"] == ["/my/"] and manifest["api_paths"] == ["/api/v1/"]
     assert all(s["link"].startswith("/members/") for s in manifest["stats"])
     assert app.get("/_studio/health").json()["status"] == "ok"
@@ -330,7 +330,7 @@ def test_revoke_drops_the_session(app: TestClient, behind: Settings) -> None:
 def test_stats(app: TestClient) -> None:
     app.post(f"{API}/members", json={"email": "j@example.com"}, headers=person()).raise_for_status()
     values = app.get("/_studio/accounts/acme/stats", headers=signed()).json()["stats"]
-    assert values == {"members": 1, "new_members_week": 1}
+    assert values == {"members": 1, "new_members_week": 1, "taken_month": {"value": 0.0, "text": "$0 AUD"}}
     declared = {s["id"] for s in hub.MANIFEST["stats"]}
     assert declared == set(values)
 

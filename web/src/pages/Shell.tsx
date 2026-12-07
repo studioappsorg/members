@@ -12,6 +12,7 @@ import { NotFound } from './NotFound';
 import { CollectionPage, ContentPage, ItemPage } from './Content';
 import { CoursePage, LessonPage } from './Courses';
 import { SeriesPage } from './Sessions';
+import { ImportMembers } from './Import';
 import { FilesPage } from './Files';
 import { Dashboard } from './Dashboard';
 import { CustomerPage, Customers } from './Customers';
@@ -35,6 +36,7 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/content/sessions/:id', (p) => <SeriesPage key={p.id} id={p.id!} />],
   ['/files', () => <FilesPage />],
   ['/members', () => <Customers />],
+  ['/members/import', () => <ImportMembers />],
   ['/members/:id', (p) => <CustomerPage key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],

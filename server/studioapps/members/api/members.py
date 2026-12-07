@@ -6,7 +6,7 @@ import secrets
 import sqlite3
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
 from .. import access, audit
@@ -61,7 +61,9 @@ class BulkIn(Strict):
 
 
 def get_member(conn: sqlite3.Connection, member_id: str) -> sqlite3.Row:
-    row: sqlite3.Row | None = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT * FROM members WHERE id = ? AND deleted_at IS NULL", (member_id,)
+    ).fetchone()
     if row is None:
         raise not_found("Member", member_id)
     return row
@@ -101,7 +103,7 @@ def detail(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
 
 @router.get("", summary="Members")
 def list_members(conn: Db, _: ReadKey, page: Paging, q: str = "", product: str = "") -> dict[str, Any]:
-    where, params = ["1 = 1"], {"now": now(), "after": page.after or "", "limit": page.limit + 1}
+    where, params = ["m.deleted_at IS NULL"], {"now": now(), "after": page.after or "", "limit": page.limit + 1}
     if q.strip():
         where.append("(m.email LIKE :q ESCAPE '\\' OR m.name LIKE :q ESCAPE '\\')")
         safe = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -238,3 +240,23 @@ def send_link(member_id: str, request: Request, conn: Db, main: MainDb, who: Wri
         portal.send_link(conn, row, business, url, "Here's your way in.", f"Your sign-in link for {business}")
         audit.record(conn, who, "member", member_id, "sign-in link sent")
     return {"sent_to": row["email"]}
+
+
+@router.get("/{member_id}/export", summary="Everything kept about a member")
+def export(member_id: str, conn: Db, who: ReadKey) -> dict[str, Any]:
+    from .. import privacy
+
+    get_member(conn, member_id)
+    return privacy.export(conn, member_id)
+
+
+@router.delete("/{member_id}", status_code=204, summary="Delete a member (their payments stay, without their details)")
+def delete(member_id: str, request: Request, conn: Db, who: WriteKey) -> Response:
+    from .. import billing, privacy
+
+    get_member(conn, member_id)
+    privacy.erase(conn, place_of(request), member_id)
+    with transaction(conn):
+        audit.record(conn, who, "member", member_id, "deleted")
+    billing.cancel_due(conn)
+    return Response(status_code=204)

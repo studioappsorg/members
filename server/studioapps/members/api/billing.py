@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, time
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request
@@ -10,7 +11,7 @@ from pydantic import Field
 
 from .. import access, audit, billing, clock
 from ..db import transaction
-from ..deps import Db, OwnerKey, OwnerReadKey, Paging, ReadKey, WriteKey, place_of
+from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, Paging, ReadKey, WriteKey, place_of
 from ..errors import ProblemError
 from ..schemas import Strict
 from .content import one
@@ -55,12 +56,13 @@ def refund(order_id: str, body: RefundIn, conn: Db, who: WriteKey) -> dict[str, 
     return order_view(conn.execute(f"{ORDERS} WHERE o.id = ?", (order_id,)).fetchone())
 
 
+def month_start(conn: sqlite3.Connection) -> str:
+    return access.iso(datetime.combine(clock.today(conn).replace(day=1), time(0), tzinfo=clock.zone(conn)))
+
+
 @router.get("/dashboard", summary="How things are going")
 def dashboard(conn: Db, _: ReadKey) -> dict[str, Any]:
-    from datetime import datetime, time
-
-    first = datetime.combine(clock.today(conn).replace(day=1), time(0), tzinfo=clock.zone(conn))
-    start = access.iso(first)
+    start = month_start(conn)
     revenue = [
         dict(r)
         for r in conn.execute(
@@ -72,8 +74,10 @@ def dashboard(conn: Db, _: ReadKey) -> dict[str, Any]:
     recent = conn.execute(f"{ORDERS} ORDER BY o.id DESC LIMIT 8").fetchall()
     return {
         "revenue": revenue,
-        "members": conn.execute("SELECT COUNT(*) FROM members").fetchone()[0],
-        "new_members": conn.execute("SELECT COUNT(*) FROM members WHERE created_at >= ?", (start,)).fetchone()[0],
+        "members": conn.execute("SELECT COUNT(*) FROM members WHERE deleted_at IS NULL").fetchone()[0],
+        "new_members": conn.execute(
+            "SELECT COUNT(*) FROM members WHERE deleted_at IS NULL AND created_at >= ?", (start,)
+        ).fetchone()[0],
         "problems": conn.execute("SELECT COUNT(*) FROM subscriptions WHERE status = 'problem'").fetchone()[0],
         "orders": [order_view(r) for r in recent],
         "steps": [
@@ -143,22 +147,25 @@ class StripeIn(Strict):
 def shown(request: Request, conn: sqlite3.Connection) -> dict[str, Any]:
     from ..portal import home_url
 
-    s = billing.stripe_settings(conn)
+    s = billing.saved_settings(conn)
     return {
-        "connected": bool(s.secret_key), "test_mode": "_test_" in s.secret_key, "business": s.business,
-        "webhook_set": bool(s.webhook_secret), "heard_at": s.heard_at, "grace_days": s.grace_days,
-        "ask_terms": s.ask_terms, "version": billing.VERSION, "events": billing.HEARS,
+        "connected": bool(s.connected_id) if billing.platform_key() else bool(s.secret_key), "test_mode": "_test_" in (billing.platform_key() or s.secret_key), "business": s.business,
+        "webhook_set": bool(s.webhook_secret or billing.platform_key()), "heard_at": s.heard_at, "grace_days": s.grace_days,
+        "ask_terms": s.ask_terms, "version": billing.VERSION, "hosted": bool(billing.platform_key()), "can_charge": s.can_charge, "events": billing.HEARS,
         "webhook_url": f"{home_url(request.app.state.settings, place_of(request))}/stripe/webhook",
     }  # fmt: skip
 
 
 @router.get("/settings/stripe", summary="Stripe settings (no keys)")
 def read_stripe(request: Request, conn: Db, _: OwnerReadKey) -> dict[str, Any]:
+    billing.refresh(conn)
     return shown(request, conn)
 
 
 @router.post("/settings/stripe/connect", summary="Connect Stripe with a secret key")
 def connect_stripe(body: KeyIn, request: Request, conn: Db, who: OwnerKey) -> dict[str, Any]:
+    if billing.platform_key():
+        raise ProblemError(409, "hosted", "Connect your Stripe account instead", "No keys are needed here.")
     made = billing.connect_key(conn, body.secret_key, shown(request, conn)["webhook_url"])
     with transaction(conn):
         put_group(conn, "stripe", made)
@@ -170,6 +177,17 @@ def connect_stripe(body: KeyIn, request: Request, conn: Db, who: OwnerKey) -> di
 def patch_stripe(body: StripeIn, request: Request, conn: Db, who: OwnerKey) -> dict[str, Any]:
     with transaction(conn):
         changes = {k: v for k, v in body.model_dump().items() if v is not None}
-        put_group(conn, "stripe", billing.stripe_settings(conn).model_copy(update=changes))
+        put_group(conn, "stripe", billing.saved_settings(conn).model_copy(update=changes))
         audit.record(conn, who, "settings", "stripe", "changed")
     return shown(request, conn)
+
+
+@router.post("/settings/stripe/onboard", summary="Hosted: connect the business's own Stripe account")
+def onboard(request: Request, conn: Db, main: MainDb, who: OwnerKey) -> dict[str, Any]:
+    if not billing.platform_key():
+        raise ProblemError(409, "not-hosted", "Connect Stripe with a secret key here")
+    where = place_of(request)
+    url = billing.onboard(conn, main, where.account_id, f"{where.app_url}settings")
+    with transaction(conn):
+        audit.record(conn, who, "settings", "stripe", "connecting")
+    return {"url": url}

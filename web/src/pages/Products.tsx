@@ -100,7 +100,7 @@ function ProductBody({ product, reload }: { product: Product; reload: () => void
 
 function Details({ product, onSaved }: { product: Product; onSaved: () => void }) {
   const [v, setV] = useState({ name: product.name, type: product.type, slug: product.slug, summary: product.summary, description: product.description, image_url: product.image_url,
-    max_downloads: product.max_downloads, download_days: product.download_days });
+    maker_url: product.maker_url, max_downloads: product.max_downloads, download_days: product.download_days });
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<typeof v>) => { setV({ ...v, ...patch }); setSaved(false); };
   const { busy, error, onSubmit } = useSubmit(async () => { await api(`/products/${product.id}`, 'PATCH', { ...v, max_downloads: v.max_downloads ?? 0, download_days: v.download_days ?? 0 }); setSaved(true); onSaved(); });
@@ -114,6 +114,9 @@ function Details({ product, onSaved }: { product: Product; onSaved: () => void }
       <Field label="One line about it" value={v.summary} onValue={(summary) => set({ summary })} />
       <TextArea label="Description" rows={6} value={v.description} onValue={(description) => set({ description })} hint="Markdown works." />
       <Field label="Picture address" type="url" value={v.image_url} onValue={(image_url) => set({ image_url })} placeholder="https://…" />
+      <details><summary>Made to order</summary>
+        <Field label="Address of the app that makes it" type="url" value={v.maker_url} onValue={(maker_url) => set({ maker_url })} hint="It's sent each order, and delivers the finished file. Leave blank for ordinary products." />
+      </details>
       <details><summary>Download limits</summary><div class="form-grid">
         <Field label="Times each file can be downloaded" type="number" placeholder="No limit" value={String(v.max_downloads ?? '')} onValue={(n) => set({ max_downloads: n ? Number(n) : null })} />
         <Field label="Days after getting it" type="number" placeholder="No limit" value={String(v.download_days ?? '')} onValue={(n) => set({ download_days: n ? Number(n) : null })} />

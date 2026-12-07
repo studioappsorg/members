@@ -19,10 +19,17 @@ function Card({ s, reload }: { s: StripeInfo; reload: () => void }) {
       {s.connected && (s.webhook_set ? (
         <p class="muted small">{s.heard_at ? `Stripe last reported something ${formatDate(s.heard_at)}.` : "Stripe hasn't reported anything yet. It will with your first sale."}</p>
       ) : <Webhook s={s} reload={reload} />)}
-      <Key s={s} reload={reload} />
+      {s.hosted ? <Onboard s={s} /> : <Key s={s} reload={reload} />}
       {s.connected && <Options s={s} />}
     </section>
   );
+}
+
+/** On the hosted service: the business's own Stripe account, with no keys to paste. */
+function Onboard({ s }: { s: StripeInfo }) {
+  const { busy, error, onSubmit } = useSubmit(async () => { const { url } = await api<{ url: string }>('/settings/stripe/onboard', 'POST'); (window.top ?? window).location.href = url; });
+  if (s.can_charge) return null;
+  return <form class="form" onSubmit={onSubmit}>{error && <Notice tone="error">{error}</Notice>}{s.connected && <Notice>Stripe needs a little more from you before you can sell.</Notice>}<div><Button type="submit" variant="primary" busy={busy}>{s.connected ? 'Finish connecting Stripe' : 'Connect Stripe'}</Button></div></form>;
 }
 
 function Key({ s, reload }: { s: StripeInfo; reload: () => void }) {

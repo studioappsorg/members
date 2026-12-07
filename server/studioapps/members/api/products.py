@@ -45,6 +45,8 @@ class ProductPatch(Strict):
     description: Long | None = None
     image_url: WebAddress | None = None
     status: Literal["draft", "live", "archived"] | None = None
+    maker_url: Annotated[str, Field(max_length=1000, pattern=r"^(https?://\S+)?$")] | None = None
+    """Made to order: asked to make one each time it's bought."""
     max_downloads: Annotated[int, Field(ge=0, le=1000)] | None = None
     """How many times each file may be downloaded. 0: no limit."""
     download_days: Annotated[int, Field(ge=0, le=3650)] | None = None

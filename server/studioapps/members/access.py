@@ -68,6 +68,9 @@ def give(
     note: str = "", who: Principal | None = None, parent_id: str | None = None, order_id: str | None = None,
     starts_at: str | None = None,
 ) -> str:  # fmt: skip
+    from . import events
+
+    had = product_id in live_products(conn, member_id)
     grant_id = new_id("grant")
     conn.execute(
         "INSERT INTO grants (id, member_id, product_id, source, starts_at, ends_at, parent_id, order_id, note,"
@@ -76,7 +79,16 @@ def give(
     )
     detail = f"until {ends_at[:10]}" if ends_at else "for good"
     note_event(conn, member_id, product_id, "given", f"{detail}{': ' + note if note else ''}", who, grant_id)
+    if not had and source != "import" and product_id in live_products(conn, member_id):
+        events.membership(conn, "member.joined", member_id, product_id)
     return grant_id
+
+
+def _maybe_left(conn: sqlite3.Connection, member_id: str, product_id: str) -> None:
+    from . import events
+
+    if product_id not in live_products(conn, member_id):
+        events.membership(conn, "member.left", member_id, product_id)
 
 
 def remove(conn: sqlite3.Connection, grant_id: str, why: str, who: Principal | None = None) -> None:
@@ -84,6 +96,7 @@ def remove(conn: sqlite3.Connection, grant_id: str, why: str, who: Principal | N
     if row is not None:
         conn.execute("UPDATE grants SET removed_at = ? WHERE id = ?", (now(), grant_id))
         note_event(conn, row["member_id"], row["product_id"], "removed", why, who, grant_id)
+        _maybe_left(conn, row["member_id"], row["product_id"])
 
 
 def current_grants(conn: sqlite3.Connection, member_id: str, product_id: str) -> list[sqlite3.Row]:
@@ -231,6 +244,7 @@ def note_ended(conn: sqlite3.Connection) -> int:
         for r in rows:
             conn.execute("UPDATE grants SET end_noted = 1 WHERE id = ?", (r["id"],))
             note_event(conn, r["member_id"], r["product_id"], "ended", "", None, r["id"])
+            _maybe_left(conn, r["member_id"], r["product_id"])
     return len(rows)
 
 
