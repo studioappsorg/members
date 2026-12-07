@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Certificate · {{ business }}{% endblock %}
+{% block main %}
+<div class="narrow card"><h1>{{ 'Congratulations!' if earned else 'Your certificate' }}</h1>
+{% if cert.revoked_at %}<p class="problem">This certificate has been revoked.</p>{% else %}
+<p>{% if earned %}You've completed <strong>{{ cert.course }}</strong>.{% else %}<strong>{{ cert.course }}</strong>, {{ ctx.day(cert.issued_at) }}{% endif %}</p>
+<p>It's made out to <strong>{{ cert.name }}</strong>.</p>
+<p><a class="button" href="{{ base }}/certificate/{{ cert.id }}/pdf">Download certificate</a></p>
+{% if not cert.renamed %}<details><summary>Change the name on it</summary><form method="post" action="{{ base }}/certificate/{{ cert.id }}/name"><label>Your full name<input name="name" value="{{ cert.name }}" required maxlength="200"></label><p class="quiet">You can change it once.</p><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Change</button></form></details>{% endif %}
+<p class="quiet">Anyone can check it's real at <a href="{{ base }}/verify/{{ cert.id }}">this page</a>.</p>{% endif %}
+</div>
+{% endblock %}

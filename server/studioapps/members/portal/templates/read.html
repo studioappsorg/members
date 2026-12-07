@@ -3,7 +3,7 @@
 {% block title %}{{ item.title }} · {{ business }}{% endblock %}
 {% block robots %}{{ 'all' if preview else 'noindex' }}{% endblock %}
 {% block main %}
-{% if not preview %}<p><a href="{{ base }}/">← Library</a></p>{% else %}<p class="quiet">A free preview</p>{% endif %}
+{% if not preview %}<p><a href="{{ base }}/library">← Library</a></p>{% else %}<p class="quiet">A free preview</p>{% endif %}
 <article>
 <h1>{{ item.title }}</h1>
 {{ video(item.video_url, item.title, embed) }}

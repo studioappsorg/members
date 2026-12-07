@@ -12,3 +12,19 @@
 {% set src = embed(url) if url else None %}
 {% if src %}<div class="video"><iframe src="{{ src }}" title="{{ title }}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>{% endif %}
 {% endmacro %}
+{% macro session_list(rows, ctx, base, can_join) %}
+<ul class="items" data-reload-on-zone>
+{% for o in rows %}<li class="item"><div class="item__body"><h3>{{ o.title }}</h3><p class="quiet">{{ ctx.when(o.starts_at) }}</p></div>
+{% if can_join(o) %}<a class="button button--small" href="{{ base }}/join/{{ o.id }}">Join now</a>{% else %}<a class="button button--plain button--small" href="{{ base }}/session/{{ o.id }}.ics">Add to calendar</a>{% endif %}</li>{% endfor %}
+</ul>
+{% endmacro %}
+{% macro course_cards(list, certs, base) %}
+<ul class="items">
+{% for c in list %}<li class="item"><div class="item__body"><h3><a href="{{ base }}/course/{{ c.row.id }}">{{ c.row.title }}</a></h3>
+<div class="bar" role="progressbar" aria-valuenow="{{ c.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ c.row.title }} progress"><span style="width: {{ c.percent }}%"></span></div>
+<p class="quiet">{% if c.complete %}Completed{% elif c.done %}{{ c.done }} of {{ c.lessons|length }} lessons{% if c.next %} · Next: {{ c.next.title }}{% endif %}{% else %}{{ c.lessons|length }} lesson{{ 's' if c.lessons|length != 1 }}{% endif %}{% if c.row.group_url %} · <a href="{{ c.row.group_url }}">Group</a>{% endif %}</p></div>
+{% if certs.get(c.row.id) %}<a class="button button--plain button--small" href="{{ base }}/certificate/{{ certs[c.row.id] }}">Certificate</a>
+{% elif c.next and not c.complete %}<a class="button button--small" href="{{ base }}/lesson/{{ c.next.id }}">{{ 'Resume' if c.done else 'Start' }}</a>
+{% else %}<a class="button button--plain button--small" href="{{ base }}/course/{{ c.row.id }}">Open</a>{% endif %}</li>{% endfor %}
+</ul>
+{% endmacro %}

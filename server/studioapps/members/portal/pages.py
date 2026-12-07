@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import Form
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
-from .. import access, audit, content, storage
+from .. import access, audit, content, courses, sessions, storage
 from ..accounts import token_hash
 from ..db import now, transaction
 from ..errors import ProblemError
@@ -28,13 +28,17 @@ from . import (
 Text = Annotated[str, Form(max_length=400)]
 
 
-@routes.get("/")
+@routes.get("/library")
 def library(ctx: C) -> Response:
     member = ctx.need()
     held = access.holdings(ctx.conn, member["id"])
     mine = [h for h in held if h["state"] == "active"]
+    certs = ctx.conn.execute(
+        "SELECT * FROM certificates WHERE member_id = ? AND revoked_at IS NULL ORDER BY issued_at DESC", (member["id"],)
+    ).fetchall()
     return ctx.page(
         "library.html",
+        certs=certs,
         memberships=[h for h in mine if h["type"] == "membership" and not h["permanent"]],
         purchases=[h for h in mine if not (h["type"] == "membership" and not h["permanent"])],
         past=[{**h, "renew": on_sale(ctx, h["product_id"])} for h in held if h["state"] == "ended"],
@@ -192,7 +196,17 @@ def product(ctx: C, slug: str) -> Response:
         ctx.conn, "SELECT target_id FROM unlocks WHERE product_id = ? AND kind = 'file' ORDER BY position", pid
     )
     about = ctx.conn.execute("SELECT description FROM products WHERE id = ?", (pid,)).fetchone()["description"]
-    return ctx.page("product.html", held=held, collections=collections, files=files, about=about)
+    ids = [r[0] for r in ctx.conn.execute(
+        "SELECT target_id FROM unlocks WHERE product_id = ? AND kind = 'programme' ORDER BY position", (pid,))]  # fmt: skip
+    mine = [c for c in (courses.load(ctx.conn, i, member["id"]) for i in ids) if c is not None]
+    series = [
+        r[0] for r in ctx.conn.execute("SELECT target_id FROM unlocks WHERE product_id = ? AND kind = 'series'", (pid,))
+    ]
+    soon = [o for o in sessions.upcoming(ctx.conn, member["id"], 60) if o["series_id"] in series][:5]
+    return ctx.page(
+        "product.html", held=held, collections=collections, files=files, about=about, courses=mine, soon=soon,
+        series=series, can_join=sessions.can_join,
+    )  # fmt: skip
 
 
 def _item(ctx: C, item_id: str) -> tuple[sqlite3.Row, list[sqlite3.Row]]:

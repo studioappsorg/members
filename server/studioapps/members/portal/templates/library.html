@@ -17,5 +17,6 @@
 {% endif %}
 {% if memberships %}<section><h2>Your memberships</h2><ul class="items">{% for h in memberships %}{{ holding(h, status(h)) }}{% endfor %}</ul></section>{% endif %}
 {% if purchases %}<section><h2>Your purchases</h2><ul class="items">{% for h in purchases %}{{ holding(h, status(h)) }}{% endfor %}</ul></section>{% endif %}
+{% if certs %}<section><h2>Your certificates</h2><ul class="items">{% for c in certs %}<li class="item"><div class="item__body"><h3>{{ c.course }}</h3><p class="quiet">{{ ctx.day(c.issued_at) }}</p></div><a class="button button--plain button--small" href="{{ base }}/certificate/{{ c.id }}">Open</a></li>{% endfor %}</ul></section>{% endif %}
 {% if past %}<details class="past"><summary>Past memberships ({{ past|length }})</summary><ul class="items">{% for h in past %}{{ holding(h, 'Ended ' ~ ctx.day(h.ends_at), false) }}{% endfor %}</ul></details>{% endif %}
 {% endblock %}

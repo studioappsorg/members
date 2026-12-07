@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from "parts.html" import file_list %}
+{% from "parts.html" import file_list, session_list, course_cards %}
 {% block title %}{{ held.name }} · {{ business }}{% endblock %}
 {% block main %}
-<p><a href="{{ base }}/">← Library</a></p>
+<p><a href="{{ base }}/library">← Library</a></p>
 <h1>{{ held.name }}</h1>
 {% if about %}<div class="prose">{{ markdown(about) }}</div>{% endif %}
-{% block extra %}{% endblock %}
+{% if courses %}<h2>Courses</h2>{{ course_cards(courses, {}, base) }}{% endif %}
+{% if series %}<h2>Live sessions</h2>{% if soon %}{{ session_list(soon, ctx, base, can_join) }}{% else %}<p class="quiet">None coming up.</p>{% endif %}<p><a href="{{ base }}/sessions">All your sessions, and recordings</a></p>{% endif %}
 {% if files %}<h2>Downloads</h2>{{ file_list(files, base, ctx) }}{% endif %}
 {% for c, items in collections %}
 <h2>{{ c.title }}</h2>{% if c.summary %}<p class="quiet">{{ c.summary }}</p>{% endif %}

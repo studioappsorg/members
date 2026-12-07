@@ -1,0 +1,3 @@
+DejaVu Serif and DejaVu Sans: https://dejavu-fonts.github.io
+Free to use, share and embed (Bitstream Vera licence; DejaVu changes are public domain):
+https://dejavu-fonts.github.io/License.html

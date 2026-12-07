@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "parts.html" import video %}
+{% block title %}{{ lesson.title }} · {{ business }}{% endblock %}
+{% block robots %}all{% endblock %}
+{% block main %}
+<p class="quiet">A free lesson from {{ course.row.title }}</p>
+<h1>{{ lesson.title }}</h1>
+{% for s in lesson.steps %}{% if s.kind in ('video', 'read') %}{% if s.title %}<h2>{{ s.title }}</h2>{% endif %}{% if s.kind == 'video' %}{{ video(s.url, s.title or lesson.title, embed) }}{% endif %}<div class="prose">{{ markdown(s.body) }}</div>{% endif %}{% endfor %}
+<div class="card join"><h2>Want the rest?</h2>{% for p in join %}<p><a class="button" href="{{ base }}/buy/{{ p.slug }}">Join {{ p.name }} to continue</a></p>{% endfor %}<p class="quiet">Already a member? <a href="{{ base }}/lesson/{{ lesson.id }}">Sign in</a></p></div>
+{% endblock %}

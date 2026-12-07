@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "parts.html" import file_list, video, session_list %}
+{% block title %}{{ lesson.title }} · {{ business }}{% endblock %}
+{% block main %}
+<div class="study">
+<details class="contents"><summary>Contents</summary><nav aria-label="Lessons">
+<p><a href="{{ base }}/course/{{ course.row.id }}"><strong>{{ course.row.title }}</strong></a></p>
+{% for title, lessons in course.modules %}<h3>{{ title }}</h3><ol class="lessons">{% for l in lessons %}<li class="{{ 'is-done' if l.complete }}{{ ' is-here' if l.id == lesson.id }}"><span class="tick" aria-hidden="true">{{ '✓' if l.complete }}</span>{% if l.open %}<a href="{{ base }}/lesson/{{ l.id }}"{% if l.id == lesson.id %} aria-current="page"{% endif %}>{{ l.title }}</a>{% else %}<span class="quiet">{{ l.title }}</span>{% endif %}</li>{% endfor %}</ol>{% endfor %}
+</nav></details>
+<article class="study__main">
+<p class="quiet">{{ lesson.module }}{% if lesson.steps|length > 1 %} · Step {{ at + 1 }} of {{ lesson.steps|length }}{% endif %}</p>
+<h1>{{ lesson.title }}</h1>
+<div class="bar bar--thin" role="progressbar" aria-valuenow="{{ lesson.done|length }}" aria-valuemin="0" aria-valuemax="{{ lesson.steps|length }}" aria-label="This lesson"><span style="width: {{ (100 * lesson.done|length / lesson.steps|length)|round }}%"></span></div>
+{% if step.title %}<h2>{{ step.title }}</h2>{% endif %}
+{% if step.kind == 'video' %}{{ video(step.url, step.title or lesson.title, embed) }}{% endif %}
+{% if step.body %}<div class="prose">{{ markdown(step.body) }}</div>{% endif %}
+{% if step.kind == 'pdf' %}{% if show.file %}{{ file_list([show.file], base, ctx) }}{% else %}<p class="quiet">This file isn't here just now.</p>{% endif %}{% endif %}
+{% if step.kind == 'session' %}{% if show.next %}{{ session_list([show.next], ctx, base, show.can_join) }}{% endif %}{% if show.recorded %}<h3>Recording</h3>{{ video(show.recorded.recording_url, show.recorded.title, embed) }}{% endif %}{% if not show.next and not show.recorded %}<p class="quiet">There's nothing here yet.</p>{% endif %}{% endif %}
+<div class="turn">
+{% if before %}<a class="button button--plain" href="{{ base }}{{ before }}">← Previous</a>{% else %}<span></span>{% endif %}
+{% if step.id in lesson.done %}<span class="good" role="status">✓ Done</span>{% if after %}<a class="button" href="{{ base }}{{ after }}">Next →</a>{% endif %}
+{% else %}<form method="post" action="{{ base }}/lesson/{{ lesson.id }}/done/{{ step.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Mark complete and go on</button></form>{% endif %}
+</div>
+<details class="ask"{{ ' open' if asked }}><summary>Ask a question</summary>
+{% if asked %}<p class="good" role="status">Sent. We'll reply by email.</p>{% endif %}
+<form method="post" action="{{ base }}/lesson/{{ lesson.id }}/ask"><label>Your question (only we see it)<textarea name="question" rows="4" required maxlength="4000"></textarea></label><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Send</button></form></details>
+</article>
+</div>
+{% endblock %}

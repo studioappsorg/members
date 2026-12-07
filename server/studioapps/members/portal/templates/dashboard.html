@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "parts.html" import session_list, course_cards %}
+{% block title %}{{ business }}{% endblock %}
+{% block main %}
+<div class="dash">
+<div class="dash__hello">
+{% if problem %}<div class="problem" role="alert"><strong>A payment didn't go through.</strong> Update your card to keep your access. <form method="post" action="{{ base }}/billing"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--small">Update card</button></form></div>{% endif %}
+<h1>Welcome{{ ' back' if resume }}{% if first %}, {{ first }}{% endif %}</h1>
+{% if look.welcome %}<div class="prose">{{ markdown(look.welcome) }}</div>{% endif %}
+{% if resume %}<a class="card resume" href="{{ base }}/lesson/{{ resume[1].id }}"><span><span class="quiet">Continue where you left off</span><strong>{{ resume[0].row.title }}</strong>{{ resume[1].module }} · {{ resume[1].title }}</span><span class="button" aria-hidden="true">Resume</span></a>{% endif %}
+</div>
+{% if not anything %}<div class="empty dash__hello"><h2>Nothing here yet</h2><p>Anything you buy or are given will be here.</p></div>{% endif %}
+{% for s in look.sections %}
+{% if s == 'sessions' and soon %}<section class="dash__side"><h2>Next session</h2>{{ session_list(soon[:1], ctx, base, can_join) }}</section>{% endif %}
+{% if s == 'courses' and courses %}<section class="dash__main"><h2>My courses</h2>{{ course_cards(courses, certs, base) }}</section>{% endif %}
+{% if s == 'announcements' and news %}<section class="dash__main"><h2>Announcements</h2>{% for a in news %}<article class="card news"><h3>{{ a.title }}</h3><div class="prose">{{ markdown(a.body) }}</div><form method="post" action="{{ base }}/news/{{ a.id }}/dismiss"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain button--small" aria-label="Hide {{ a.title }}">Hide</button></form></article>{% endfor %}</section>{% endif %}
+{% if s == 'timetable' and soon|length > 1 %}<section class="dash__side"><h2>Coming up</h2><ul class="plain card">{% for o in soon[1:6] %}<li><span>{{ o.title }}</span><span class="quiet">{{ ctx.when(o.starts_at) }}</span></li>{% endfor %}</ul><p><a href="{{ base }}/sessions">All sessions</a></p></section>{% endif %}
+{% if s == 'library' and library %}<section class="dash__main"><h2>My library</h2><ul class="items">{% for h in library %}<li class="item">{% if h.image_url %}<img class="item__picture" src="{{ h.image_url }}" alt="">{% endif %}<div class="item__body"><h3>{{ h.name }}</h3></div><a class="button button--plain button--small" href="{{ base }}/p/{{ h.slug }}" aria-label="Open {{ h.name }}">Open</a></li>{% endfor %}</ul><p><a href="{{ base }}/library">Everything in my library</a></p></section>{% endif %}
+{% if s == 'account' and memberships %}<section class="dash__side"><h2>My memberships</h2><ul class="plain card">{% for h in memberships %}<li><span>{{ h.name }}</span><span class="quiet">{% if h.of_payments and h.subscription in ('active', 'ending') %}Payment {{ h.payments }} of {{ h.of_payments }}{% elif h.subscription == 'problem' %}Payment problem{% elif h.subscription == 'active' %}Renews {{ ctx.day(h.paid_until) }}{% else %}Ends {{ ctx.day(h.ends_at) }}{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}
+{% endfor %}
+</div>
+{% endblock %}

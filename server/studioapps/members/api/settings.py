@@ -128,12 +128,20 @@ def timezones(_: ReadKey) -> dict[str, Any]:
 # The member area's look and links
 
 
+Section = Literal["sessions", "courses", "groups", "announcements", "timetable", "library", "account"]
+SECTIONS: tuple[Section, ...] = ("sessions", "courses", "groups", "announcements", "timetable", "library", "account")
+
+
 class Portal(Strict):
     accent: Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")] = "#4768da"
     logo_url: Annotated[str, Field(max_length=1000, pattern=r"^(https://\S+)?$")] = ""
     support_email: Annotated[str, Field(max_length=200, pattern=r"^(\S+@\S+)?$")] = ""
     help_url: Annotated[str, Field(max_length=1000, pattern=r"^(https?://\S+)?$")] = ""
     terms_url: Annotated[str, Field(max_length=1000, pattern=r"^(https?://\S+)?$")] = ""
+    welcome: Annotated[str, Field(max_length=2000)] = ""
+    """Markdown under the greeting on the member's dashboard."""
+    sections: list[Section] = Field(default_factory=lambda: list(SECTIONS))
+    """The dashboard's sections, in order. Ones left out don't show."""
 
 
 def portal_settings(conn: sqlite3.Connection) -> Portal:

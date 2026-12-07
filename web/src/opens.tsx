@@ -1,17 +1,17 @@
 /** On a product: what having it opens. */
 
 import { useState } from 'preact/hooks';
-import { api, type Collection, type FileInfo, type Product, type Unlock, type UnlockKind } from './api';
+import { api, type Product, type Unlock, type UnlockKind } from './api';
 import { describe, Loading, Notice, useLoad } from './ui';
 
 const KIND: Record<UnlockKind, string> = { collection: 'Pages', file: 'File', programme: 'Course', series: 'Live sessions' };
-const SOURCES: Array<[UnlockKind, string]> = [['file', '/files'], ['collection', '/collections']];
+const SOURCES: Array<[UnlockKind, string]> = [['file', '/files'], ['collection', '/collections'], ['programme', '/programmes'], ['series', '/series']];
 
 export function Opens({ product }: { product: Product }) {
   const [result, reload] = useLoad(async () => {
     const [now, ...lists] = await Promise.all([
       api<{ data: Unlock[] }>(`/products/${product.id}/unlocks`),
-      ...SOURCES.map(([, path]) => api<{ data: Array<Pick<FileInfo | Collection, 'id' | 'title'>> }>(path)),
+      ...SOURCES.map(([, path]) => api<{ data: Array<{ id: string; title: string }> }>(path)),
     ]);
     return { now: now.data, all: SOURCES.flatMap(([kind], n) => lists[n]!.data.map((x): Unlock => ({ kind, target_id: x.id, title: x.title }))) };
   }, [product.id]);

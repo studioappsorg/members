@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "parts.html" import session_list %}
+{% block title %}Sessions · {{ business }}{% endblock %}
+{% block main %}
+<h1>Sessions</h1>
+<h2>Coming up</h2>
+{% if soon %}{{ session_list(soon, ctx, base, can_join) }}{% else %}<p class="quiet">Nothing just now.</p>{% endif %}
+{% if past %}<h2>Recordings</h2><ul class="items">{% for o in past %}<li class="item"><div class="item__body"><h3>{{ o.title }}</h3><p class="quiet">{{ ctx.when(o.starts_at) }}</p></div><a class="button button--plain button--small" href="{{ base }}/recording/{{ o.id }}">Watch</a></li>{% endfor %}</ul>{% endif %}
+<details class="past"><summary>Show sessions in your own calendar</summary><p>In Google Calendar, Apple Calendar or Outlook, add a calendar from this address. New sessions then appear by themselves, at your local time. Keep it to yourself.</p><label>Your calendar address<input readonly value="{{ feed }}"></label></details>
+{% endblock %}

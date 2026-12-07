@@ -15,7 +15,7 @@
 <header class="top">
   <a class="top__name" href="{{ base }}/">{% if look.logo_url %}<img src="{{ look.logo_url }}" alt="{{ business }}">{% else %}{{ business }}{% endif %}</a>
   {% if member %}
-  <nav aria-label="Main">{% block nav %}<a href="{{ base }}/">Library</a> <a href="{{ base }}/account">Account</a>{% endblock %}</nav>
+  <nav aria-label="Main">{% block nav %}<a href="{{ base }}/">Home</a> <a href="{{ base }}/library">Library</a> <a href="{{ base }}/sessions">Sessions</a> <a href="{{ base }}/account">Account</a>{% endblock %}</nav>
   {% endif %}
 </header>
 <main id="main">{% block main %}{% endblock %}</main>

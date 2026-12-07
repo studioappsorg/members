@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "parts.html" import video %}
+{% block main %}
+<p><a href="{{ base }}/sessions">← Sessions</a></p><h1>{{ o.title }}</h1><p class="quiet">{{ ctx.when(o.starts_at) }}</p>
+{{ video(o.recording_url, o.title, embed) }}
+{% endblock %}

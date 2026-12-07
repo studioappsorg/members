@@ -170,6 +170,15 @@ def put(conn: sqlite3.Connection, where: Place, at: Stored, data: bytes) -> None
         raise ProblemError(502, "storage", "The file storage refused the file", str(r.status_code))
 
 
+def read(conn: sqlite3.Connection, where: Place, at: Stored) -> bytes:
+    if at.storage == "local":
+        return local_path(where, at.key).read_bytes()
+    r = _call(_s3(conn), "GET", at.key)
+    if r.status_code != 200:
+        raise ProblemError(502, "storage", "The file storage wouldn't give the file", str(r.status_code))
+    return r.content
+
+
 def delete(conn: sqlite3.Connection, where: Place, at: Stored) -> None:
     if at.storage == "local":
         local_path(where, at.key).unlink(missing_ok=True)

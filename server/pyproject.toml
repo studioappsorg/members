@@ -14,6 +14,7 @@ dependencies = [
   "python-multipart>=0.0.9",
   "httpx>=0.27",
   "jinja2>=3.1",
+  "reportlab>=4.2",
   "markdown-it-py>=3.0",
   "tzdata",
   "cryptography>=42",  # checks StudioHub's signed calls (EdDSA)
@@ -22,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27", "botocore>=1.34", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8", "httpx>=0.27", "botocore>=1.34", "ruff>=0.6", "mypy>=1.11", "types-reportlab"]
 
 [project.scripts]
 members = "studioapps.members.cli:main"
@@ -36,7 +37,7 @@ include = ["studioapps.members*"]
 namespaces = true  # studioapps is shared by every Studio app: never add studioapps/__init__.py
 
 [tool.setuptools.package-data]
-"studioapps.members" = ["migrations/*.sql", "migrations_main/*.sql", "portal/templates/*", "portal/static/*"]
+"studioapps.members" = ["migrations/*.sql", "migrations_main/*.sql", "portal/templates/*", "portal/static/*", "fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

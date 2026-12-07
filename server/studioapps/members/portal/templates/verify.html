@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Certificate check · {{ business }}{% endblock %}
+{% block main %}
+<div class="narrow card">
+{% if not cert %}<h1>Not found</h1><p>There's no certificate with that number from {{ business }}.</p>
+{% elif cert.revoked_at %}<h1>Revoked</h1><p class="problem">This certificate from {{ business }} is no longer valid.</p>
+{% else %}<h1>Valid</h1><p class="good">This is a real certificate from {{ business }}.</p>
+<p><span class="quiet">Awarded to</span><br><strong>{{ cert.name }}</strong></p><p><span class="quiet">For completing</span><br><strong>{{ cert.course }}</strong>{% if cert.extra %}<br>{{ cert.extra }}{% endif %}</p><p><span class="quiet">On</span><br>{{ ctx.day(cert.issued_at) }}</p>{% endif %}
+</div>
+{% endblock %}

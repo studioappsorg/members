@@ -216,7 +216,7 @@ def error_page(request: Request, status: int, title: str, detail: str) -> Respon
 
 
 def install(app: FastAPI, prefix: str) -> None:
-    from . import buying, pages  # noqa: F401  (they add their pages to `routes`)
+    from . import buying, learning, pages  # noqa: F401  (they add their pages to `routes`)
 
     app.include_router(routes, prefix=f"{prefix}/my")
     app.include_router(routes, prefix=f"{prefix}/a/{{account_id}}/my")

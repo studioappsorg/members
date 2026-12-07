@@ -2,7 +2,13 @@
 
 import { useState } from 'preact/hooks';
 import { api, type PortalSettings } from '../api';
-import { Button, CopyText, Field, Loading, Notice, useLoad, useSubmit } from '../ui';
+import { moved, Order } from '../lists';
+import { Button, CopyText, Field, Loading, Notice, TextArea, useLoad, useSubmit } from '../ui';
+
+const SECTIONS: Record<string, string> = {
+  sessions: 'Next session', courses: 'My courses', groups: 'My groups (once Groups is here)', announcements: 'Announcements',
+  timetable: 'Coming up', library: 'My library', account: 'My memberships',
+};
 
 export function PortalCard() {
   const [result] = useLoad(() => api<PortalSettings>('/settings/portal'));
@@ -28,6 +34,12 @@ function Form({ initial }: { initial: PortalSettings }) {
         <Field label="Help page" type="url" value={v.help_url} onValue={(help_url) => set({ help_url })} />
         <Field label="Terms page" type="url" value={v.terms_url} onValue={(terms_url) => set({ terms_url })} />
       </div>
+      <TextArea label="Welcome" value={v.welcome} onValue={(welcome) => set({ welcome })} hint="Shown at the top of each member's dashboard. Markdown works." />
+      <div class="field"><span>What's on the dashboard</span><ul class="plain-list">
+        {v.sections.map((key, n) => <li key={key}><span>{SECTIONS[key] ?? key}</span><span class="row-actions"><Order n={n} of={v.sections.length} name={SECTIONS[key] ?? key} move={(by) => set({ sections: moved(v.sections, n, by) })} /><button type="button" class="icon-btn" aria-label={`Hide ${SECTIONS[key]}`} onClick={() => set({ sections: v.sections.filter((x) => x !== key) })}>×</button></span></li>)}
+      </ul>
+        {Object.keys(SECTIONS).some((k) => !v.sections.includes(k)) && <span class="row-actions">{Object.keys(SECTIONS).filter((k) => !v.sections.includes(k)).map((k) => <Button key={k} onClick={() => set({ sections: [...v.sections, k] })}>Show {SECTIONS[k]}</Button>)}</span>}
+        <small class="muted">Sections only show to members they apply to.</small></div>
       <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
     </form>
   );

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ course.row.title }} · {{ business }}{% endblock %}
+{% block main %}
+<p><a href="{{ base }}/">← Home</a></p>
+<h1>{{ course.row.title }}</h1>
+{% if course.row.summary %}<p>{{ course.row.summary }}</p>{% endif %}
+<div class="bar" role="progressbar" aria-valuenow="{{ course.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><span style="width: {{ course.percent }}%"></span></div>
+<p class="quiet">{{ course.done }} of {{ course.lessons|length }} lessons done</p>
+<p>{% if course.next %}<a class="button" href="{{ base }}/lesson/{{ course.next.id }}">{{ 'Resume' if course.done else 'Start' }}</a> {% endif %}{% if cert %}<a class="button button--plain" href="{{ base }}/certificate/{{ cert.id }}">Your certificate</a> {% endif %}{% if course.row.group_url %}<a class="button button--plain" href="{{ course.row.group_url }}">Group</a>{% endif %}</p>
+{% for title, lessons in course.modules %}
+<h2>{{ title }}</h2>
+<ol class="lessons">{% for l in lessons %}<li class="{{ 'is-done' if l.complete }}"><span class="tick" aria-hidden="true">{{ '✓' if l.complete }}</span>{% if l.open %}<a href="{{ base }}/lesson/{{ l.id }}">{{ l.title }}</a>{% else %}<span class="quiet">{{ l.title }} · {{ 'opens ' ~ ctx.day(l.opens_at) if l.opens_at else 'not open yet' }}</span>{% endif %}{% if not l.row.required %}<span class="quiet"> (optional)</span>{% endif %}{% if l.complete %}<span class="sr">Done</span>{% endif %}</li>{% endfor %}</ol>
+{% endfor %}
+{% if not course.lessons %}<p class="quiet">Coming soon.</p>{% endif %}
+{% endblock %}

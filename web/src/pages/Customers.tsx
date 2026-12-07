@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { formatDay } from '../accountSettings';
-import { api, type Customer, type CustomerDetail, type Holding, type Order, type Product } from '../api';
+import { api, type Certificate, type Customer, type CustomerDetail, type Holding, type Order, type Product } from '../api';
 import { useTitle } from '../hooks';
 import { OrderList } from '../orders';
 import { Link, navigate } from '../router';
@@ -126,6 +126,7 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
       <div class="columns">
         <Details key={m.id} m={m} onSaved={reload} />
         <Payments m={m} reload={reload} />
+        <Certificates m={m} />
         <section class="card">
           <h2 class="card__title">History</h2>
           {m.history.length === 0 && <p class="muted">Nothing yet.</p>}
@@ -224,4 +225,20 @@ function Details({ m, onSaved }: { m: CustomerDetail; onSaved: () => void }) {
 function Payments({ m, reload }: { m: CustomerDetail; reload: () => void }) {
   const [result, again] = useLoad(() => api<{ data: Order[] }>(`/orders?member=${m.id}&limit=100`), [m.id]);
   return <section class="card"><h2 class="card__title">Payments</h2><Loading result={result}>{() => result.state === 'ready' && <OrderList orders={result.data.data} reload={() => { again(); reload(); }} />}</Loading></section>;
+}
+
+function Certificates({ m }: { m: CustomerDetail }) {
+  const [result, reload] = useLoad(() => api<{ data: Certificate[] }>(`/certificates?member=${m.id}`), [m.id]);
+  if (result.state !== 'ready' || result.data.data.length === 0) return null;
+  const change = (c: Certificate, body: Record<string, unknown>) => { void api(`/certificates/${c.id}`, 'PATCH', body).then(reload); };
+  return (
+    <section class="card"><h2 class="card__title">Certificates</h2><ul class="plain-list">{result.data.data.map((c) => (
+      <li key={c.id}><span><strong>{c.course}</strong>{c.revoked_at && <span class="badge badge--red">Revoked</span>}<div class="muted small">{c.name} · {formatDate(c.issued_at)} · {c.id}</div></span>
+        <span class="row-actions">
+          <Button onClick={() => { const name = prompt('The name on it:', c.name); if (name) change(c, { name }); }}>Rename</Button>
+          {c.revoked_at ? <Button onClick={() => change(c, { revoked: false })}>Restore</Button>
+            : <Button variant="danger" onClick={() => { const reason = prompt('Why? (only staff see this)'); if (reason !== null) change(c, { revoked: true, reason }); }}>Revoke</Button>}
+        </span></li>
+    ))}</ul></section>
+  );
 }

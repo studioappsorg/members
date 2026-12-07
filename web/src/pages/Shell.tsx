@@ -10,6 +10,8 @@ import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
 import { CollectionPage, ContentPage, ItemPage } from './Content';
+import { CoursePage, LessonPage } from './Courses';
+import { SeriesPage } from './Sessions';
 import { FilesPage } from './Files';
 import { Dashboard } from './Dashboard';
 import { CustomerPage, Customers } from './Customers';
@@ -28,6 +30,9 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/content', () => <ContentPage />],
   ['/content/collections/:id', (p) => <CollectionPage key={p.id} id={p.id!} />],
   ['/content/pages/:id', (p) => <ItemPage key={p.id} id={p.id!} />],
+  ['/content/courses/:id', (p) => <CoursePage key={p.id} id={p.id!} />],
+  ['/content/lessons/:id', (p) => <LessonPage key={p.id} id={p.id!} />],
+  ['/content/sessions/:id', (p) => <SeriesPage key={p.id} id={p.id!} />],
   ['/files', () => <FilesPage />],
   ['/members', () => <Customers />],
   ['/members/:id', (p) => <CustomerPage key={p.id} id={p.id!} />],

@@ -12,14 +12,46 @@ from fastapi.responses import RedirectResponse
 
 from . import __version__, errors, hubevents, jobs, portal, web
 from .accounts import LoginThrottle
-from .api import accounts, auth, backups, billing, content, files, keys, members, products, settings, system, users
+from .api import (
+    accounts,
+    auth,
+    backups,
+    billing,
+    content,
+    courses,
+    dashboard,
+    files,
+    keys,
+    members,
+    products,
+    sessions,
+    settings,
+    system,
+    users,
+)
 from .config import Settings
 from .db import migrate
 
 log = logging.getLogger("members")
 
 # Routers for features, in the order they appear in the API docs.
-FEATURES = [system, auth, accounts, users, keys, settings, backups, products, content, files, billing, members]
+FEATURES = [
+    system,
+    auth,
+    accounts,
+    users,
+    keys,
+    settings,
+    backups,
+    products,
+    content,
+    files,
+    courses,
+    sessions,
+    dashboard,
+    billing,
+    members,
+]
 
 
 def create_app(config: Settings | None = None) -> FastAPI:

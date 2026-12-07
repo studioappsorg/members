@@ -44,6 +44,14 @@ def file_products(conn: sqlite3.Connection, member_id: str, file_id: str) -> set
     ):
         if r[0] in mine:
             found.add(r[0])
+    from . import courses
+
+    for r in conn.execute("SELECT lesson_id FROM steps WHERE file_id = ?", (file_id,)).fetchall():
+        programme_id = courses.for_lesson(conn, r["lesson_id"])
+        course = courses.load(conn, programme_id, member_id) if programme_id else None
+        lesson = course.lesson(r["lesson_id"]) if course else None
+        if programme_id and lesson is not None and lesson.open:
+            found |= unlocking(conn, "programme", programme_id) & mine
     return found
 
 

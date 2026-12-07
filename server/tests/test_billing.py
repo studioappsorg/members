@@ -148,7 +148,7 @@ def test_a_stranger_buys_a_book(
     assert email["to"] == "sam@example.com" and email["subject"] == "Your Handbook is ready"
     link = next(x for x in email["text"].split() if "/link/" in x).removeprefix("http://localhost:8080")
     assert client.post(link).status_code == 200  # signed in, at the library
-    assert "Handbook" in client.get("/my/").text and "$49 AUD" in client.get("/my/account").text
+    assert "Handbook" in client.get("/my/library").text and "$49 AUD" in client.get("/my/account").text
     dash = client.get("/api/v1/dashboard", headers=auth).json()
     assert dash["revenue"] == [{"currency": "AUD", "amount": 4900}] and dash["new_members"] == 1
     # Told twice (the same report, then another about the same session): one grant, one email.
@@ -156,9 +156,9 @@ def test_a_stranger_buys_a_book(
     assert len(outbox(settings)) == 1
     # Refunded in Stripe: part of it changes nothing; all of it takes it away.
     stripe.refund(session, amount=1000)
-    assert "Handbook" in client.get("/my/").text
+    assert "Handbook" in client.get("/my/library").text
     stripe.refund(session)
-    assert "Handbook" not in client.get("/my/").text
+    assert "Handbook" not in client.get("/my/library").text
     assert client.get("/api/v1/dashboard", headers=auth).json()["revenue"] == [{"currency": "AUD", "amount": 0}]
 
 
@@ -234,14 +234,14 @@ def test_a_monthly_membership_renews(
     stripe.invoice(p, 30)
     assert 32.9 < days_left(held(client, auth)["The Circle"]) <= 33  # a month, and three days' grace
     sign_in(client, settings)
-    assert "Active · renews" in client.get("/my/").text
+    assert "Active · renews" in client.get("/my/library").text
     assert client.post("/my/buy/the-circle", data={"price": p["id"]}).status_code == 409  # not twice
     stripe.invoice(p, 61)
     assert 63.9 < days_left(held(client, auth)["The Circle"]) <= 64
     # Cancelled, to the end of what's paid.
     stripe.tell("customer.subscription.updated", {"id": "sub_1", "status": "active", "cancel_at_period_end": True})
     assert 60.9 < days_left(held(client, auth)["The Circle"]) <= 61
-    assert "Active · ends" in client.get("/my/").text
+    assert "Active · ends" in client.get("/my/library").text
     stripe.tell("customer.subscription.deleted", {"id": "sub_1"})
     assert held(client, auth)["The Circle"]["state"] == "active"
 
@@ -279,10 +279,10 @@ def test_a_failed_card_ends_access_after_the_grace(
     stripe.invoice(p, 30, paid=False)
     assert 2.9 < days_left(held(client, auth)["The Circle"]) <= 3
     sign_in(client, settings)
-    assert "Payment problem: update your card" in client.get("/my/").text
+    assert "Payment problem: update your card" in client.get("/my/library").text
     conn = account_db(settings)
     conn.execute("UPDATE grants SET ends_at = ?", (access.utc_in(minutes=-1),))
-    assert "Past memberships" in client.get("/my/").text
+    assert "Past memberships" in client.get("/my/library").text
     # The card's fixed: they're back.
     stripe.invoice(p, 30)
     assert held(client, auth)["The Circle"]["state"] == "active"
@@ -300,7 +300,7 @@ def test_a_three_part_plan_becomes_permanent(
     stripe.tell("customer.subscription.updated", {"id": "sub_1", "status": "active", "cancel_at": cap})
     stripe.invoice(p, 60)
     sign_in(client, settings)
-    assert "Payment 2 of 3" in client.get("/my/").text
+    assert "Payment 2 of 3" in client.get("/my/library").text
     assert 62.9 < days_left(held(client, auth)["Course"]) <= 63  # the grace is still there
     stripe.down = True
     stripe.invoice(p, 90)
@@ -395,7 +395,7 @@ def test_buy_a_and_get_b(
     assert 88 < days_left(now_held["The Circle"]) < 93 and now_held["The Circle"]["included_with"] == "Handbook"
     assert "You also get The Circle" in outbox(settings)[-1]["text"]
     sign_in(client, settings)
-    assert "Included with Handbook" in client.get("/my/").text
+    assert "Included with Handbook" in client.get("/my/library").text
     stripe.refund(session)
     assert held(client, auth) == {}
 

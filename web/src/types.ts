@@ -125,7 +125,7 @@ export interface CustomerDetail extends Customer {
   audit: Array<{ id: string; action: string; user_name: string; at: string }>;
 }
 
-export interface PortalSettings { accent: string; logo_url: string; support_email: string; help_url: string; terms_url: string; url: string }
+export interface PortalSettings { accent: string; logo_url: string; support_email: string; help_url: string; terms_url: string; welcome: string; sections: string[]; url: string }
 
 export interface FileInfo {
   id: string; title: string; filename: string; content_type: string; size: number; updated_at: string | null; versions: number; downloads: number;
@@ -152,3 +152,21 @@ export interface StripeInfo {
   connected: boolean; test_mode: boolean; business: string; webhook_set: boolean; heard_at: string; grace_days: number; ask_terms: boolean;
   webhook_url: string; version: string; events: string[]; hosted?: boolean; can_charge?: boolean;
 }
+
+export interface LessonSummary { id: string; title: string; required: boolean; preview: boolean; steps: number }
+export interface Programme {
+  id: string; title: string; summary: string; pacing: 'open' | 'drip' | 'sequential'; drip_days: number; group_url: string;
+  published: boolean; certificate: boolean; cert_line: string; modules: Array<{ id: string; title: string; lessons: LessonSummary[] }>;
+}
+export type StepKind = 'video' | 'read' | 'pdf' | 'session';
+export interface Step { id: string; kind: StepKind; title: string; body: string; url: string; file_id: string | null; series_id: string | null }
+export interface LessonInfo { id: string; title: string; required: boolean; preview: boolean; programme_id: string; steps: Step[] }
+export interface Occurrence { id: string; slot: string; starts_at: string; ends_at: string; join_url: string; cancelled: boolean; moved: boolean; recording_url: string }
+export interface Series {
+  id: string; title: string; description: string; starts: string; timezone: string; minutes: number; repeats: 'none' | 'weekly' | 'fortnightly' | 'monthly';
+  until: string | null; join_url: string; remind_day: boolean; remind_hour: boolean; occurrences: Occurrence[];
+}
+export interface Announcement { id: string; title: string; body: string; products: string[]; starts_at: string; ends_at: string | null; showing: boolean }
+export interface Question { id: string; member_id: string; name: string; email: string; lesson: string; body: string; created_at: string }
+export interface Certificate { id: string; name: string; course: string; issued_at: string; revoked_at: string | null; reason: string }
+export interface CertTemplate { heading: string; wording: string; signer: string; signature_file: string; logo_file: string }

@@ -9,3 +9,6 @@
       .then(function (r) { if (r.ok && document.querySelector('[data-reload-on-zone]')) location.reload(); });
   }
 })();
+
+// A lesson's contents: a list beside it where there's room, a button where there isn't.
+if (matchMedia('(min-width: 900px)').matches) document.querySelectorAll('details.contents').forEach(function (d) { d.open = true; });

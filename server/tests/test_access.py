@@ -60,14 +60,14 @@ def test_member_signs_in_with_a_code(client: TestClient, settings: Settings, mem
     r = client.get("/my/", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/my/signin")
     sign_in(client, settings, "SAM@example.com ", tz="America/New_York")
-    page = client.get("/my/")
+    page = client.get("/my/library")
     assert "Nothing here yet" in page.text and "no-store" in page.headers["cache-control"]
     assert 'data-zone="America/New_York"' in page.text
     csrf = sign_csrf(client)
     client.post("/my/tz", data={"tz": "Europe/London", "csrf": csrf})
-    assert 'data-zone="Europe/London"' in client.get("/my/").text
+    assert 'data-zone="Europe/London"' in client.get("/my/library").text
     client.post("/my/tz", data={"tz": "Not/A_Zone", "csrf": csrf})
-    assert 'data-zone="Europe/London"' in client.get("/my/").text
+    assert 'data-zone="Europe/London"' in client.get("/my/library").text
     client.post("/my/signout", data={"csrf": csrf})
     assert client.get("/my/", follow_redirects=False).status_code == 303
 
@@ -136,18 +136,18 @@ def test_staff_give_and_end_access(
     seen = give(client, auth, sam, circle, ends_on=last, note="comp")
     assert {h["name"]: h["permanent"] for h in seen["access"]} == {"Handbook": True, "The Circle": False}
     csrf = sign_in(client, settings)
-    page = client.get("/my/").text
+    page = client.get("/my/library").text
     assert "Your memberships" in page and "Your purchases" in page and "Active · ends" in page
     url = f"/api/v1/members/{sam['id']}/access/{circle['id']}"
     # Switched off, then on again.
     client.patch(url, json={"enabled": False, "note": "asked"}, headers=auth)
-    assert "The Circle" not in client.get("/my/").text
+    assert "The Circle" not in client.get("/my/library").text
     client.patch(url, json={"enabled": True}, headers=auth)
-    assert "The Circle" in client.get("/my/").text
+    assert "The Circle" in client.get("/my/library").text
     # Ended yesterday: in the past, and the worker notes it.
     yesterday = (date.today() - timedelta(days=2)).isoformat()
     client.patch(url, json={"ends_on": yesterday}, headers=auth)
-    page = client.get("/my/").text
+    page = client.get("/my/library").text
     assert "Past memberships (1)" in page and "Your memberships" not in page
     access.run(settings)
     access.run(settings)
@@ -156,10 +156,10 @@ def test_staff_give_and_end_access(
     # Permanent wins, and shows once.
     client.patch(url, json={"permanent": True}, headers=auth)
     give(client, auth, sam, circle, ends_on=last)
-    page = client.get("/my/").text
+    page = client.get("/my/library").text
     assert page.count("<h3>The Circle") == 1 and "Your memberships" not in page
     client.patch(url, json={"remove": True}, headers=auth)
-    assert "The Circle" not in client.get("/my/").text
+    assert "The Circle" not in client.get("/my/library").text
     assert csrf
 
 
