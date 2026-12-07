@@ -100,7 +100,7 @@ curl -sk --noproxy '*' --resolve members.test:443:127.0.0.1 -H 'Content-Type: ap
 ok "the first person sets it up"
 key_of() { members create-api-key "$1" 2>/dev/null | tail -n 1; }
 works() { curl -sk --noproxy '*' --max-time 5 --resolve members.test:443:127.0.0.1 -o /dev/null -w '%{http_code}' \
-  -H "Authorization: Bearer $1" https://members.test/api/v1/people; }
+  -H "Authorization: Bearer $1" https://members.test/api/v1/products; }
 before=$(key_of before)
 [ "$(works "$before")" = 200 ] || bad "an API key made with the members command doesn't work"
 ok "members create-api-key makes a working key"
@@ -132,8 +132,8 @@ wait_answer other.test "the other app" || bad "the other app doesn't answer"
 wait_answer members.test || bad "Members stopped answering when another app joined"
 ok "another app and Members both answer, at their own addresses"
 install_new >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "re-running beside another app failed"; }
-wait_answer other.test "the other app" || bad "re-running Members's installer broke the other app"
-ok "re-running Members's installer leaves the other app alone"
+wait_answer other.test "the other app" || bad "re-running Members' installer broke the other app"
+ok "re-running Members' installer leaves the other app alone"
 
 echo "Uninstalling"
 echo uninstall | members uninstall >"$WORK/out.log" 2>&1 || { tail -20 "$WORK/out.log"; bad "uninstall failed"; }

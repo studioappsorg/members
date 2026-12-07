@@ -1,7 +1,7 @@
 /**
  * Where the app lives: "/" when it runs on its own host, "/members/" beside StudioHub.
  * The server writes it into the page (window.MB_BASE). Screens work with app paths like
- * "/people/per_1"; these helpers turn them into real addresses and back.
+ * "/products/prd_1"; these helpers turn them into real addresses and back.
  */
 
 declare global {
@@ -13,12 +13,12 @@ declare global {
 const raw = typeof window !== 'undefined' && window.MB_BASE && !window.MB_BASE.includes('%') ? window.MB_BASE : '/';
 export const BASE = raw.endsWith('/') ? raw : `${raw}/`;
 
-/** "/people" → "/members/people". */
+/** "/products" → "/members/products". */
 export function toUrl(appPath: string): string {
   return BASE + appPath.replace(/^\//, '');
 }
 
-/** "/members/people" → "/people". */
+/** "/members/products" → "/products". */
 export function fromUrl(pathname: string): string {
   if (pathname.startsWith(BASE)) return '/' + pathname.slice(BASE.length);
   if (pathname === BASE.replace(/\/$/, '')) return '/';

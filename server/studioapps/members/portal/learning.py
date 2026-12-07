@@ -13,7 +13,7 @@ from .. import access, certificate, content, courses, events, mailout, sessions,
 from ..db import now, transaction
 from ..errors import ProblemError
 from ..ids import new_id
-from . import C, Csrf, routes, staff_emails, throttled
+from . import C, Csrf, routes, staff_emails, throttled, visitor_ip
 
 
 def announcements(conn: sqlite3.Connection, member_id: str) -> list[sqlite3.Row]:
@@ -315,5 +315,7 @@ def rename(ctx: C, certificate_id: str, name: Annotated[str, Form(max_length=200
 @routes.get("/verify/{certificate_id}")
 def verify(ctx: C, certificate_id: str) -> Response:
     """Public: whether a certificate's real, and nothing else about the member."""
+    if throttled(ctx.conn, f"verify:{visitor_ip(ctx.request)}", 100, 60):
+        raise ProblemError(429, "slow-down", "Too many tries", "Wait a while, then try again.")
     row = ctx.conn.execute("SELECT * FROM certificates WHERE id = ?", (certificate_id.upper(),)).fetchone()
     return ctx.page("verify.html", 200 if row else 404, cert=row)

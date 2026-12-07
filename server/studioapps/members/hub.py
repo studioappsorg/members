@@ -117,7 +117,7 @@ ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
 
 
 def role_here(hub_role: str) -> str:
-    """The hub's role as Members's: owner, or user."""
+    """The hub's role as Members': owner, or user."""
     return "owner" if hub_role == "owner" else "user"
 
 
@@ -411,7 +411,7 @@ def hub_does(method: str, api_path: str) -> bool:
 
 
 def _strip_sign_in_cookie(raw: str) -> str:
-    """The browser's cookies without Members's own sign-in one (the hub signs people in)."""
+    """The browser's cookies without Members' own sign-in one (the hub signs people in)."""
     jar: SimpleCookie = SimpleCookie()
     try:
         jar.load(raw)
@@ -866,7 +866,7 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
 
     @router.get("/accounts/{name}/settings", dependencies=signed)
     def get_settings(name: str) -> dict[str, Any]:
-        """Members's own values, for the hub to offer when an account joins (design §5.4)."""
+        """Members' own values, for the hub to offer when an account joins (design §5.4)."""
         from . import shared
 
         account_id = _known_account(settings, name)
@@ -883,7 +883,7 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
 
     @router.put("/accounts/{name}/settings", dependencies=signed)
     def put_settings(name: str, body: SharedSettings) -> dict[str, Any]:
-        """The hub's values, stored "from StudioHub" and used as Members's own."""
+        """The hub's values, stored "from StudioHub" and used as Members' own."""
         return {"changed": apply_settings(settings, _known_account(settings, name), body.model_dump())}
 
     @router.get("/accounts/{name}/local-users", dependencies=signed)

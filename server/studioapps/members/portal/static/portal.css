@@ -49,3 +49,5 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .contents { margin-bottom: 1.2rem; } .contents summary, .ask summary { cursor: pointer; font-weight: 600; } .contents h3 { margin: 1rem 0 .2rem; font-size: .9rem; color: var(--quiet); } .ask { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem; } .ask form { margin-top: .8rem; }
 .turn { align-items: center; } .turn .good { padding: .4rem .9rem; }
 @media (min-width: 900px) { main:has(.dash), main:has(.study) { max-width: 1120px; } .dash { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; } .dash__hello { grid-column: 1 / -1; } .dash__main { grid-column: 1; } .dash__side { grid-column: 2; } .dash__side .item { flex-wrap: wrap; } .study { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 2.5rem; align-items: start; } }
+.plain.card { padding: .3rem 1.1rem; }
+.button { display: inline-flex; align-items: center; justify-content: center; }

@@ -5,13 +5,13 @@ and its screens work on those, standalone exactly as before. Behind the hub:
 
 - the hub sends the `profile`, `regional`, `sending` and `roles` sections it holds
   (`PUT /_studio/accounts/{a}/settings`, or pulled on start-up and hourly). They're stored in
-  `shared_settings`, marked "from StudioHub", and copied into Members's own settings, so
-  everything that reads those (due dates, digests, new deals) uses them;
+  `shared_settings`, marked "from StudioHub", and copied into Members' own settings, so
+  everything that reads those (dates, sessions, prices) uses them;
 - the fields the hub has filled in show read-only, with "Change in StudioHub", and the server
-  refuses changes to them. A field the hub leaves blank stays Members's own;
-- Members's own email (the daily digest) is handed to the hub to send, unless the account's
+  refuses changes to them. A field the hub leaves blank stays Members' own;
+- Members' email to members is handed to the hub to send, unless the account's
   owner has told the hub that Members sends its own. The hub never gives Members the sending
-  password. Emails to clients still go from each person's own mail account.
+  password.
 
 Out of the hub (STUDIO_HUB unset) the "from StudioHub" mark is ignored, so the last values the
 hub sent are editable again.
@@ -49,7 +49,7 @@ def store(conn: sqlite3.Connection) -> SettingsStore:
 
 
 def locked(conn: sqlite3.Connection, hub_mode: bool) -> dict[str, str]:
-    """Members's fields the hub has filled in, with where to change each: {"timezone": "/business"}."""
+    """Members' fields the hub has filled in, with where to change each: {"timezone": "/business"}."""
     s = store(conn)
     found: dict[str, str] = {}
     if s.locked("profile", hub_mode=hub_mode):
@@ -79,7 +79,7 @@ def _business_name(profile: Profile) -> str:
 
 
 def _regional_fields(regional: Regional) -> dict[str, Any]:
-    """The section's filled-in fields, as Members's general settings have them."""
+    """The section's filled-in fields, as Members' general settings have them."""
     found: dict[str, Any] = {}
     if regional.time_zone:
         found["timezone"] = regional.time_zone
@@ -97,7 +97,7 @@ def _regional_fields(regional: Regional) -> dict[str, Any]:
 
 
 def offered(conn: sqlite3.Connection, account_name: str, hub_name: str) -> dict[str, dict[str, Any]]:
-    """Members's own values as shared sections, for the hub to offer when Members joins (§5.4).
+    """Members' own values as shared sections, for the hub to offer when Members joins (§5.4).
     What came from the hub, or was never set, isn't offered."""
     s = store(conn)
     found: dict[str, dict[str, Any]] = {}
@@ -133,7 +133,7 @@ def offered(conn: sqlite3.Connection, account_name: str, hub_name: str) -> dict[
 
 
 def apply(main: sqlite3.Connection, conn: sqlite3.Connection, account_id: str, document: dict[str, Any]) -> list[str]:
-    """Store what the hub sent and copy it into Members's own settings. Returns the sections."""
+    """Store what the hub sent and copy it into Members' own settings. Returns the sections."""
     sections = {k: v for k, v in (document.get("settings") or {}).items() if k in USES}
     try:
         for name, value in sections.items():
@@ -169,11 +169,11 @@ def _put(conn: sqlite3.Connection, key: str, value: Any) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Members's own email
+# Members' own email
 
 
 def mail_through_hub(settings: Settings, conn: sqlite3.Connection) -> bool:
-    """Is Members's own email (digests) handed to the hub? Yes behind the hub, unless the owner
+    """Is Members' email handed to the hub? Yes behind the hub, unless the owner
     has said there that Members sends its own."""
     if not (settings.hub and settings.hub_url and settings.app_credential):
         return False
@@ -182,7 +182,7 @@ def mail_through_hub(settings: Settings, conn: sqlite3.Connection) -> bool:
 
 
 def sending_view(settings: Settings, conn: sqlite3.Connection) -> dict[str, Any]:
-    """For Settings > Email: whether the hub sends Members's own email, and from what address."""
+    """For Settings > Email: whether the hub sends Members' own email, and from what address."""
     through = mail_through_hub(settings, conn)
     sending: Sending = store(conn).get("sending")
     return {

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
+import re
 import sys
 
 from .auth import SCOPES, create_key, parse_scopes
@@ -11,8 +13,22 @@ from .config import Settings
 from .db import connect, migrate, transaction
 
 
+class _Redact(logging.Filter):
+    """The access log never shows what's as good as a key: sign-in, file and calendar links."""
+
+    secret = re.compile(r"(/my/(?:link|view|f|calendar)/)[^\s?/]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self.secret.sub(r"\1…", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
+
+    logging.getLogger("uvicorn.access").addFilter(_Redact())
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # its log lines hold signed file links
 
     if os.environ.get("MEMBERS_WEB_WATCH") == "1":
         from .devweb import start_watch
@@ -170,7 +186,7 @@ def _reset_password(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="members", description="Members: a simple CRM.")
+    parser = argparse.ArgumentParser(prog="members", description="Members: memberships, courses and downloads.")
     sub = parser.add_subparsers(dest="command", required=True)
     serve = sub.add_parser("serve", help="Run the web app, API and worker")
     serve.add_argument("--host", default="127.0.0.1")

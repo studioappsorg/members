@@ -48,7 +48,7 @@ jobs:
 
   studiohub:
     # Behind the current StudioHub and a real Caddy 2.10: tests/live. The hub signs people in,
-    # provisions the account with signed calls, and lets the website's enquiry form through.
+    # provisions the account with signed calls, and lets customers reach the member area.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

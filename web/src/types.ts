@@ -87,7 +87,7 @@ export interface SmtpSettings {
   from_email: string;
   password_set: boolean;
   configured: boolean;
-  /** Behind StudioHub: whether the hub sends Members's own email, and from what address. */
+  /** Behind StudioHub: whether the hub sends Members' own email, and from what address. */
   hub: { through_hub: boolean; change_url: string; from_name: string; from_email: string };
 }
 

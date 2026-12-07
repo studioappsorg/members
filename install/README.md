@@ -1,7 +1,7 @@
 # Installing Members
 
 On a fresh Ubuntu or Debian server (a $5–6 a month VPS is plenty), with a domain or subdomain
-(for example `crm.yourbusiness.com`) whose A record points at the server:
+(for example `members.yourbusiness.com`) whose A record points at the server:
 
 ```sh
 curl -fsSL https://getstudioapps.com/members | sudo bash
@@ -31,7 +31,7 @@ members restart                    After editing .env
 members reset-password EMAIL       For someone who's locked out
 members accounts                   List the accounts on this install
 members create-api-key NAME [ACCOUNT]
-                                   An API key, e.g. for Forms or Timekeeper to send people here
+                                   An API key, e.g. for an app that delivers reports
 members uninstall                  Stop it and take its site off the shared Caddy (data kept)
 ```
 
@@ -43,7 +43,7 @@ Owners can also download a backup of their own account, or restore one, in Setti
 
 `--domain`, `--email` (for the certificate), `--dir` (default `/opt/studioapps/members`),
 `--image`, `--edge-script FILE` (the shared Caddy's script from a file), `--caddy-extra TEXT`
-(extra lines for Members's site), `--yes` (no questions), `--skip-dns-check`, `--dry-run`
+(extra lines for Members' site), `--yes` (no questions), `--skip-dns-check`, `--dry-run`
 (write the files only).
 
 ## Testing the installer

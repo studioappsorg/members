@@ -1,7 +1,7 @@
 /**
  * A small client-side router: the address bar is the state. The server answers every app
  * path with index.html, so links, reloads and bookmarks all work. Paths used in the app
- * ("/people/per_1") don't include the base path; the router adds it.
+ * ("/products/prd_1") don't include the base path; the router adds it.
  */
 
 import type { ComponentChildren } from 'preact';
@@ -67,7 +67,7 @@ export function useQuery(): URLSearchParams {
   return new URLSearchParams(search);
 }
 
-/** `match('/people/:id', '/people/per_1')` → `{ id: 'per_1' }`; null when it doesn't match. */
+/** `match('/products/:id', '/products/prd_1')` → `{ id: 'prd_1' }`; null when it doesn't match. */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const want = pattern.split('/').filter(Boolean);
   const got = path.split('/').filter(Boolean);

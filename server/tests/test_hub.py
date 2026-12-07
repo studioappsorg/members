@@ -208,7 +208,7 @@ def test_a_member_signed_in_to_one_account_is_nobody_in_another(app: TestClient,
 
 
 def test_the_page_loads_the_hubs_bar(app: TestClient) -> None:
-    page = app.get("/members/people", headers=person()).text
+    page = app.get("/members/products", headers=person()).text
     assert '<script src="/_hub/bar.js" defer></script>' in page
     assert '<base href="/members/">' in page
 

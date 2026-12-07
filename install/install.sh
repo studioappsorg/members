@@ -20,7 +20,7 @@
 #   --dir DIR                   where it's installed (default /opt/studioapps/members)
 #   --image IMAGE               the Members container image to run
 #   --edge-script FILE          install the shared Caddy's script from this file, not GitHub
-#   --caddy-extra TEXT          extra lines for Members's site in Caddy, e.g. "tls internal"
+#   --caddy-extra TEXT          extra lines for Members' site in Caddy, e.g. "tls internal"
 #   --yes                       don't ask questions (needs --domain)
 #   --skip-dns-check            don't check the domain points here
 #   --dry-run                   write the files, but don't install or start anything
@@ -31,7 +31,7 @@
 
 # Plain `sh` (dash on Ubuntu) can't run this script. Say so before it trips over Bash syntax.
 if [ -z "${BASH_VERSION:-}" ]; then
-  echo "Members's installer needs bash. Run it like this:" >&2
+  echo "Members' installer needs bash. Run it like this:" >&2
   echo "  curl -fsSL https://getstudioapps.com/members | sudo bash" >&2
   exit 1
 fi
@@ -41,8 +41,7 @@ set -Eeuo pipefail
 trap 'printf "\nError: the installer stopped unexpectedly (line %s). Please report this, with the output above.\n" "$LINENO" >&2' ERR
 
 # Until 1.0 the newest release; from 1.0, the major version (`:1`), so a future 2.0
-# with breaking changes never arrives through `members update` by surprise. (ClientStudio's
-# installer asked for `:1`, which a 0.x release doesn't have.)
+# with breaking changes never arrives through `members update` by surprise.
 DEFAULT_IMAGE="ghcr.io/studioappsorg/members:latest"
 DEFAULT_DIR="/opt/studioapps/members"
 APP_UID=10001  # the container's members user
@@ -318,7 +317,7 @@ services:
       MEMBERS_BASE_URL: https://${MEMBERS_DOMAIN}
       # Requests come only through the server's shared Caddy, which is always at 172.31.250.2.
       # Forwarded client addresses (used to slow down password guessing and floods of
-      # website enquiries) are trusted from it only.
+      # the member area) are trusted from it only.
       MEMBERS_TRUSTED_PROXIES: "172.31.250.2"
     volumes:
       - ./data:/data
@@ -338,7 +337,7 @@ networks:
 EOF
 }
 
-# Members's site in the shared Caddy. The `studio` snippet adds compression, HSTS and
+# Members' site in the shared Caddy. The `studio` snippet adds compression, HSTS and
 # an access log (members logs access).
 write_site() {
   {
@@ -357,7 +356,7 @@ add_site() {
   step "Adding https://$DOMAIN to the shared Caddy"
   if [ "$DRY_RUN" -eq 1 ]; then say "${dim}(dry run: would run studioapps site add $SITE_NAME)${reset}"; return; fi
   if ! studioapps site add "$SITE_NAME" --file "$DIR/$SITE_NAME.caddy"; then
-    die "The shared Caddy refused Members's site (see above), so nothing changed there. Fix $DIR/$SITE_NAME.caddy and run the installer again."
+    die "The shared Caddy refused Members' site (see above), so nothing changed there. Fix $DIR/$SITE_NAME.caddy and run the installer again."
   fi
 }
 
@@ -397,7 +396,7 @@ usage() {
 Usage: members COMMAND
 
   status                     Is it running? Shows the address, and what the shared Caddy serves.
-  logs [app|caddy|access]    Follow the app's log, the shared Caddy's, or Members's
+  logs [app|caddy|access]    Follow the app's log, the shared Caddy's, or Members'
                              access log (Ctrl+C to stop).
   update                     Get the latest version and restart. Your data is backed up first.
   backup [--keep N]          Back up every account (and the logins) to $MEMBERS_DIR/backups.

@@ -182,6 +182,8 @@ def product(ctx: C, slug: str) -> Response:
         raise ProblemError(
             404, "not-found", "You don't have that", "It may have ended. Your library shows what's yours."
         )
+    if held["source"] == "delivery":  # made for them: it's in the library itself
+        return ctx.go("/library")
     pid = held["product_id"]
     collections = []
     for c in ctx.conn.execute(
@@ -270,6 +272,8 @@ def download(ctx: C, file_id: str, view: bool = False) -> Response:
     why = content.may_download(ctx.conn, member["id"], file_id) if version is not None else "That file isn't here."
     if version is None or why:
         raise ProblemError(403, "no-download", "You can't download that", why)
+    if throttled(ctx.conn, f"download:{member['id']}", 200, 60):
+        raise ProblemError(429, "slow-down", "That's a lot of downloads", "Wait a while, then try again.")
     if not ctx.viewer:
         with transaction(ctx.conn):
             ctx.conn.execute(

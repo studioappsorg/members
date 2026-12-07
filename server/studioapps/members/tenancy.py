@@ -5,7 +5,7 @@ a folder of its own, data/accounts/<account id>/, so it can be backed up, moved 
 a whole. People log in to the install and belong to accounts with a role:
 
     owner   runs the account: Settings, Stripe, storage, email, and its people;
-    user    looks after memberss, deals and tasks.
+    user    looks after members, products and content.
 
 The install's administrator (the first login) can see every account.
 (Called tenancy because `accounts.py` is logins and sessions, as in Campaign.)
