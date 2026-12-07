@@ -1,0 +1,33 @@
+/* The member area. Linen by day, navy by night, as every Studio app; the accent is the business's. */
+:root { --accent: #4768da; --bg: #f6f2ea; --surface: #fffdf9; --text: #2f2a22; --quiet: #6b6355; --line: #e3dccd; --bad: #a8322a; --bad-bg: #fbe9e6; --good: #246b45; --good-bg: #e4f2e9; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1626; --surface: #172136; --text: #e8ecf5; --quiet: #a3aec4; --line: #2a3752; --bad: #ff9d92; --bad-bg: #3a1f24; --good: #8fdcae; --good-bg: #16332a; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 1rem; letter-spacing: -.01em; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; } h3 { font-size: 1.05rem; margin: 0; line-height: 1.35; }
+a { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+img { max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem 1rem; z-index: 9; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1.2rem; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top__name { font-weight: 700; text-decoration: none; color: inherit; } .top__name img { max-height: 40px; display: block; }
+.top nav { display: flex; gap: 1.1rem; flex-wrap: wrap; } .top nav a { text-decoration: none; font-weight: 600; color: var(--quiet); padding: .35rem 0; } .top nav a:hover, .top nav a[aria-current] { color: var(--text); }
+main { max-width: 900px; margin: 0 auto; padding: 1.6rem 1.2rem 4rem; }
+.narrow { max-width: 440px; margin: 2rem auto; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.3rem; margin-bottom: 1.2rem; }
+.card > :first-child { margin-top: 0; } .card > :last-child { margin-bottom: 0; }
+label { display: block; font-weight: 600; font-size: .95rem; margin: 0 0 1rem; }
+input:not([type=hidden]):not([type=checkbox]), textarea, select { display: block; width: 100%; margin-top: .35rem; padding: .7rem .8rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
+.button { display: inline-block; padding: .65rem 1.2rem; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; text-align: center; min-height: 44px; }
+.button:hover { filter: brightness(1.08); } .button--plain { background: none; color: inherit; border-color: var(--line); } .button--small { padding: .4rem .9rem; font-size: .92rem; min-height: 40px; }
+.quiet { color: var(--quiet); font-size: .93rem; margin: .2rem 0; }
+.problem, .good { padding: .7rem .9rem; border-radius: 10px; background: var(--bad-bg); color: var(--bad); } .good { background: var(--good-bg); color: var(--good); }
+.viewing { margin: 0; padding: .6rem 1.2rem; background: #7a4b00; color: #fff; text-align: center; font-weight: 600; }
+.empty { text-align: center; padding: 3rem 1rem; border: 2px dashed var(--line); border-radius: 14px; color: var(--quiet); } .empty h2 { margin-top: 0; color: var(--text); }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.item { display: flex; gap: 1rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; }
+.item__picture { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; } .item__body { flex: 1; min-width: 0; }
+.past { margin-top: 2rem; } .past summary { cursor: pointer; font-weight: 600; margin-bottom: .8rem; color: var(--quiet); }
+.foot { max-width: 900px; margin: 0 auto; padding: 1rem 1.2rem 2rem; display: flex; gap: 1.2rem; font-size: .9rem; } .foot a { color: var(--quiet); }
+@media (max-width: 560px) { .item { flex-wrap: wrap; } .item > .button { width: 100%; } }

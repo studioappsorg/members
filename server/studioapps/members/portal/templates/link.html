@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block main %}
+<form class="narrow card" method="post" action="{{ base }}/link/{{ token }}">
+  <h1>Welcome</h1>
+  <p>You're one step from your library at {{ business }}.</p>
+  <input type="hidden" name="tz" data-tz>
+  <button class="button">Continue to your library</button>
+</form>
+{% endblock %}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="{% block robots %}noindex{% endblock %}">
+  <title>{% block title %}{{ business }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ base }}/static/portal.css">
+  <style>:root { --accent: {{ look.accent }}; }</style>
+  <script src="{{ base }}/static/portal.js" defer></script>
+</head>
+<body{% if member and not ctx.viewer %} data-zone="{{ member.timezone }}" data-base="{{ base }}" data-csrf="{{ csrf }}"{% endif %}>
+<a class="skip" href="#main">Skip to the page</a>
+{% if ctx.viewer %}<p class="viewing" role="status">You're seeing what {{ member.name or member.email }} sees. Nothing can be changed here.</p>{% endif %}
+<header class="top">
+  <a class="top__name" href="{{ base }}/">{% if look.logo_url %}<img src="{{ look.logo_url }}" alt="{{ business }}">{% else %}{{ business }}{% endif %}</a>
+  {% if member %}
+  <nav aria-label="Main">{% block nav %}<a href="{{ base }}/">Library</a> <a href="{{ base }}/account">Account</a>{% endblock %}</nav>
+  {% endif %}
+</header>
+<main id="main">{% block main %}{% endblock %}</main>
+<footer class="foot">
+  {% if look.support_email %}<a href="mailto:{{ look.support_email }}">Contact us</a>{% endif %}
+  {% if look.help_url %}<a href="{{ look.help_url }}">Help</a>{% endif %}
+  {% if look.terms_url %}<a href="{{ look.terms_url }}">Terms</a>{% endif %}
+</footer>
+</body>
+</html>

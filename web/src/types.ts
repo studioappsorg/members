@@ -1,0 +1,127 @@
+/** Shapes returned by the Members API (the parts the web app uses). */
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+  last_login_at: string | null;
+  is_admin: boolean;
+}
+
+export type Role = 'owner' | 'user';
+
+export interface AccountSummary {
+  id: string;
+  name: string;
+  status: 'active' | 'suspended';
+  role: Role;
+}
+
+export interface Session {
+  user: User;
+  csrf_token: string;
+  accounts: AccountSummary[];
+  account: AccountSummary | null;
+}
+
+export interface AuthStatus {
+  setup_required: boolean;
+  /** Behind StudioHub: no setup or login screens here. */
+  hub?: boolean;
+  user: Session | null;
+}
+
+/** Someone on the staff who can open this account. */
+export interface Member {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  created_at: string;
+  last_login_at: string | null;
+  /** False for someone StudioHub no longer gives Members: their records keep their name. */
+  active?: boolean;
+}
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  status: 'active' | 'suspended';
+  created_at: string;
+  owners: string[];
+  logins: number;
+  members: number;
+  bytes: number;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface GeneralSettings {
+  timezone: string;
+  currency: string;
+  week_starts: number;
+  date_format: '' | 'dmy' | 'mdy' | 'ymd';
+}
+
+export interface AccountSettings {
+  general: GeneralSettings;
+  role_names: Record<Role, string>;
+  /** Fields StudioHub looks after, with where in the hub to change each. */
+  locked: Record<string, string>;
+}
+
+export interface SmtpSettings {
+  host: string;
+  port: number;
+  username: string;
+  security: 'starttls' | 'tls' | 'none';
+  from_name: string;
+  from_email: string;
+  password_set: boolean;
+  configured: boolean;
+  /** Behind StudioHub: whether the hub sends Members's own email, and from what address. */
+  hub: { through_hub: boolean; change_url: string; from_name: string; from_email: string };
+}
+
+
+export type PriceKind = 'free' | 'one_off' | 'recurring' | 'plan';
+
+export interface Price {
+  id: string; kind: PriceKind; label: string; amount: number; currency: string;
+  access_days: number | null; interval: 'month' | 'year' | null; trial_days: number; payments: number | null; active: boolean;
+}
+
+export type ProductType = 'membership' | 'digital' | 'bundle';
+
+export interface Product {
+  id: string; name: string; slug: string; type: ProductType; summary: string; description: string; image_url: string;
+  status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number;
+}
+
+export interface Holding {
+  product_id: string; name: string; type: ProductType; state: 'active' | 'disabled' | 'ended' | 'upcoming'; source: string;
+  starts_at: string; ends_at: string | null; permanent: boolean; note: string; billing?: string; included_with?: string;
+}
+
+/** A customer (never staff). */
+export interface Customer {
+  id: string; email: string; name: string; timezone: string; source: string; notes: string;
+  created_at: string; last_seen_at: string | null; products?: string[];
+}
+
+export interface HistoryEntry { id: string; product: string; action: string; detail: string; by_name: string; at: string }
+
+export interface CustomerDetail extends Customer {
+  access: Holding[]; history: HistoryEntry[];
+  audit: Array<{ id: string; action: string; user_name: string; at: string }>;
+}
+
+export interface PortalSettings { accent: string; logo_url: string; support_email: string; help_url: string; terms_url: string; url: string }

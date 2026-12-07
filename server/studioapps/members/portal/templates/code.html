@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Enter your code · {{ business }}{% endblock %}
+{% block main %}
+<form class="narrow card" method="post" action="{{ base }}/code">
+  <h1>Check your email</h1>
+  {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+  <p>If <strong>{{ email }}</strong> is a member here, a 6-digit code is on its way. It works for 10 minutes.</p>
+  <label>Your code<input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" class="code" autofocus></label>
+  <input type="hidden" name="email" value="{{ email }}"><input type="hidden" name="next" value="{{ next }}"><input type="hidden" name="tz" data-tz>
+  <button class="button">Sign in</button>
+  <p class="quiet">Nothing there? Look in your junk mail, or <a href="{{ base }}/signin">try again</a>.</p>
+</form>
+{% endblock %}

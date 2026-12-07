@@ -1,0 +1,126 @@
+# Checks every push and pull request: server tests and linting, and the web app's types and build.
+# The release workflow runs the same checks first.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  studiohub:
+    # Behind the current StudioHub and a real Caddy 2.10: tests/live. The hub signs people in,
+    # provisions the account with signed calls, and lets the website's enquiry form through.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: studioappsorg/studio_hub
+          path: studio_hub
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: web
+      - name: StudioHub and Caddy
+        run: |
+          python -m venv "$RUNNER_TEMP/hub"
+          "$RUNNER_TEMP/hub/bin/pip" install -q -e studio_hub/server
+          curl -fsSL https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz \
+            | tar -xz -C "$RUNNER_TEMP" caddy
+      - run: pip install -e ".[dev]" && pytest tests/live -q -rs
+        working-directory: server
+        env:
+          STUDIOHUB_PYTHON: ${{ runner.temp }}/hub/bin/python
+          MEMBERS_CADDY: ${{ runner.temp }}/caddy
+
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck install/install.sh install/server-test.sh
+      - name: Installer dry run, as people run it (piped into bash; writes the files, starts nothing)
+        run: |
+          bash install/install.sh --dry-run --dir "$RUNNER_TEMP/ct" --domain members.example.com --yes < /dev/null
+          bash -n "$RUNNER_TEMP/ct/members"
+          shellcheck "$RUNNER_TEMP/ct/members"
+          grep -q 'MEMBERS_TRUSTED_PROXIES: "172.31.250.2"' "$RUNNER_TEMP/ct/compose.yml"
+          grep -q "aliases: \[members-app\]" "$RUNNER_TEMP/ct/compose.yml"
+          grep -q 'image: ${MEMBERS_IMAGE}' "$RUNNER_TEMP/ct/compose.yml"
+          grep -q '^MEMBERS_IMAGE=ghcr.io/studioappsorg/members:latest$' "$RUNNER_TEMP/ct/.env"
+          if grep -q "^  caddy:" "$RUNNER_TEMP/ct/compose.yml"; then echo "::error::compose.yml has its own Caddy"; exit 1; fi
+          grep -q "reverse_proxy members-app:8080" "$RUNNER_TEMP/ct/members.caddy"
+          docker network create studioapps
+          docker compose --project-directory "$RUNNER_TEMP/ct" config --quiet
+      - name: The pinned shared Caddy script is published, byte for byte
+        run: |
+          version=$(sed -n 's/^EDGE_VERSION="\(.*\)"$/\1/p' install/install.sh)
+          sum=$(sed -n 's/^EDGE_SHA256="\(.*\)"$/\1/p' install/install.sh)
+          curl -fsSL "https://github.com/studioappsorg/studio-edge/releases/download/v$version/edge-$version.sh" -o edge.sh
+          echo "$sum  edge.sh" | sha256sum -c -
+
+  server-test:
+    # The real installer on a throwaway machine (this runner): Docker, the shared Caddy on
+    # ports 80 and 443, a fresh install, backup and restore, a second run, another app beside
+    # it, uninstalling, and something else holding port 443.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -q -f server/Dockerfile -t members-test .
+      - run: docker pull -q caddy:2.10
+      - run: sudo install/server-test.sh --image members-test --i-understand
+
+  addresses:
+    # Every install address, image and repository name matches the one list of them, in
+    # studioappsorg/studio-checks (addresses.json). Change an address there first.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Addresses match studioappsorg/studio-checks
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/studioappsorg/studio-checks/main/check.py -o "$RUNNER_TEMP/check.py"
+          python3 "$RUNNER_TEMP/check.py" repo . members

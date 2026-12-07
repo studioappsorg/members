@@ -1,0 +1,26 @@
+# Development stack. Owners install with the one-line installer (or through StudioHub) instead.
+#   docker compose up --build
+services:
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      MEMBERS_BASE_URL: http://localhost:8080
+      # Beside StudioHub the app lives under /members/:
+      # MEMBERS_BASE_PATH: /members/
+    volumes:
+      - data:/data
+
+  # Catches every email the app sends, for testing without a real provider (from 0.4).
+  # Web UI: http://localhost:8025   SMTP: mailpit:1025 (or localhost:1025 from VS Code)
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  data:
