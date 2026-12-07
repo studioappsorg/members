@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { roleName } from './accountSettings';
 import { api, type Session } from './api';
+import { PanelButtons } from './panels';
 import { Link, navigate, usePath } from './router';
 import { useHub, useIsOwner, useSession } from './session';
 import { useTheme } from './theme';
@@ -60,6 +61,7 @@ export function AppBar() {
         ))}
       </nav>
       <div class="app-bar__user">
+        <PanelButtons />
         <AccountMenu />
         {!hub ? (
           <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}

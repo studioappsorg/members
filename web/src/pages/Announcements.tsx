@@ -7,6 +7,7 @@ import { Link } from '../router';
 import { Button, Checkbox, EmptyState, Field, formatDate, Loading, Notice, TextArea, useLoad, useSubmit } from '../ui';
 
 export function Announcements() {
+  const [adding, setAdding] = useState(false);
   const [result, reload] = useLoad(async () => {
     const [news, products] = await Promise.all([api<{ data: Announcement[] }>('/announcements'), api<{ data: Product[] }>('/products')]);
     return { news: news.data, products: products.data };
@@ -14,8 +15,10 @@ export function Announcements() {
   return (
     <Loading result={result}>{() => result.state === 'ready' && (
       <>
-        <New products={result.data.products} onDone={reload} />
-        {result.data.news.map((a) => (
+        {adding ? <New products={result.data.products} onDone={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
+          : <div class="toolbar"><Button variant="primary" onClick={() => setAdding(true)}>Add an announcement</Button></div>}
+        {!adding && result.data.news.length === 0 && <EmptyState title="No announcements yet" />}
+        {!adding && result.data.news.map((a) => (
           <section class="card" key={a.id}><div class="card__titlebar"><span><strong>{a.title}</strong>{!a.showing && <span class="badge badge--grey">Not showing</span>}<div class="muted small">{a.products.length ? result.data.products.filter((p) => a.products.includes(p.id)).map((p) => p.name).join(', ') : 'Everyone'} · from {formatDay(new Date(a.starts_at))}{a.ends_at && ` to ${formatDay(new Date(a.ends_at))}`}</div></span>
             <Button variant="danger" onClick={() => { if (confirm(`Delete ${a.title}?`)) void api(`/announcements/${a.id}`, 'DELETE').then(reload); }}>Delete</Button></div></section>
         ))}
@@ -24,7 +27,7 @@ export function Announcements() {
   );
 }
 
-function New({ products, onDone }: { products: Product[]; onDone: () => void }) {
+function New({ products, onDone, onCancel }: { products: Product[]; onDone: () => void; onCancel: () => void }) {
   const blank = { title: '', body: '', products: [] as string[], starts_on: '', ends_on: '' };
   const [v, setV] = useState(blank);
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
@@ -40,7 +43,7 @@ function New({ products, onDone }: { products: Product[]; onDone: () => void }) 
         <label class="field"><span>Until</span><input type="date" value={v.ends_on} onInput={(e) => set({ ends_on: e.currentTarget.value })} /><small class="muted">Blank: until you delete it.</small></label>
       </div>
       {products.length > 0 && <div class="field"><span>Only for people with (none ticked: everyone)</span>{products.map((p) => <Checkbox key={p.id} label={p.name} checked={v.products.includes(p.id)} onChecked={(on) => set({ products: on ? [...v.products, p.id] : v.products.filter((x) => x !== p.id) })} />)}</div>}
-      <div><Button type="submit" variant="primary" busy={busy}>Announce</Button></div>
+      <div class="actions"><Button type="submit" variant="primary" busy={busy}>Announce</Button><Button onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }

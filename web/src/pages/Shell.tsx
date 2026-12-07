@@ -1,11 +1,13 @@
-/** The signed-in layout: the app bar across the top, the current screen below. */
+/** The signed-in layout: the app bar across the top, the current screen below with a panel each side. */
 
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { loadAccountSettings } from '../accountSettings';
 import { AppBar, HOME } from '../nav';
+import { Workspace } from '../panels';
 import { match, navigate, usePath } from '../router';
 import { useHub, useSession } from '../session';
+import { help, NEEDS } from '../sidebars';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
@@ -77,7 +79,9 @@ function AccountScreens() {
   return (
     <div class="shell">
       <AppBar />
-      <main class="content">{page ?? <NotFound />}</main>
+      <Workspace left={NEEDS} right={help(path)}>
+        <main class="content" key={path}><div class="content__page">{page ?? <NotFound />}</div></main>
+      </Workspace>
     </div>
   );
 }

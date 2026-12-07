@@ -30,11 +30,17 @@ def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix
     add("renewals", unpaid, "1 membership renewal failed", "{} membership renewals failed", "/dashboard")
     if owner:
         stuck = conn.execute("SELECT COUNT(*) FROM outgoing WHERE status = 'failed'").fetchone()[0]
-        add("webhooks", stuck, "1 webhook couldn't be delivered", "{} webhooks couldn't be delivered", "/settings")
+        add(
+            "webhooks",
+            stuck,
+            "1 webhook couldn't be delivered",
+            "{} webhooks couldn't be delivered",
+            "/settings?tab=webhooks",
+        )
         stop = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE must_cancel = 1").fetchone()[0]
         add("charging", stop, "Stripe hasn't been told to stop a payment yet", "Stripe hasn't been told to stop {} payments yet",
-            "/settings", "urgent")  # fmt: skip
+            "/settings?tab=payments", "urgent")  # fmt: skip
         failed = conn.execute("SELECT COUNT(*) FROM mail_queue WHERE status = 'failed'").fetchone()[0]
         add("email-failed", failed, "1 email to a member couldn't be sent", "{} emails to members couldn't be sent",
-            "/settings", "urgent")  # fmt: skip
+            "/settings?tab=email", "urgent")  # fmt: skip
     return items

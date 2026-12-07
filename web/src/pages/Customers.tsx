@@ -6,7 +6,8 @@ import { api, apiUrl, type Certificate, type Customer, type CustomerDetail, type
 import { useTitle } from '../hooks';
 import { OrderList } from '../orders';
 import { Link, navigate } from '../router';
-import { Button, Checkbox, count, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, TextArea, useDebounced, useLoad, usePaged, useSubmit } from '../ui';
+import { Tabs } from '../tabs';
+import { Button, Checkbox, count, describe, EmptyState, Field, formatDate, Loading, type Loaded, Notice, PageHeader, Select, TextArea, useDebounced, useLoad, usePaged, useSubmit } from '../ui';
 
 function useProducts(): Product[] {
   const [result] = useLoad(() => api<{ data: Product[] }>('/products'));
@@ -117,29 +118,35 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
         <Button onClick={() => void view()}>View as member</Button>
       </>} />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <section class="card form-card">
-        <h2>Access</h2>
-        {m.access.length === 0 && <p class="muted">Nothing yet.</p>}
-        <ul class="plain-list">{m.access.map((h) => <Row key={h.product_id} h={h} m={m} act={act} />)}</ul>
-        <Give m={m} reload={reload} />
-      </section>
-      <div class="columns">
-        <Details key={m.id} m={m} onSaved={reload} />
-        <Payments m={m} reload={reload} />
-        <Certificates m={m} />
-        <Reports m={m} />
-        <section class="card">
+      <Tabs label={m.name || m.email} tabs={[
+        ['access', 'Access', () => <div class="columns">
+          <section class="card form-card">
+            <h2>Access</h2>
+            {m.access.length === 0 && <p class="muted">Nothing yet.</p>}
+            <ul class="plain-list">{m.access.map((h) => <Row key={h.product_id} h={h} m={m} act={act} />)}</ul>
+          </section>
+          <Give m={m} reload={reload} />
+        </div>],
+        ['details', 'Details', () => <Details key={m.id} m={m} onSaved={reload} />],
+        ['payments', 'Payments', () => <Payments m={m} reload={reload} />],
+        ['certificates', 'Certificates', () => <Certificates m={m} />],
+        ['reports', 'Reports', () => <Reports m={m} />],
+        ['history', 'History', () => <section class="card">
           <h2 class="card__title">History</h2>
           {m.history.length === 0 && <p class="muted">Nothing yet.</p>}
           <ul class="plain-list history">{m.history.map((h) => (
             <li key={h.id}><span><strong>{h.product}</strong> {h.action}{h.detail && <span class="muted"> ({h.detail})</span>}<div class="muted small">{h.by_name} · {formatDate(h.at)}</div></span></li>
           ))}</ul>
-        </section>
-      </div>
-      <div class="danger-zone row-actions">
-        <a class="btn" href={apiUrl(`/members/${m.id}/export`)} download={`${m.email}.json`}>Download their data</a>
-        <Button variant="danger" onClick={() => { if (confirm(`Delete ${m.name || m.email}? Their access, progress and files go for good, and Stripe stops charging them. Their payments stay in your records without their name.`)) void api(`/members/${m.id}`, 'DELETE').then(() => navigate('/members')).catch((e) => setMessage({ tone: 'error', text: describe(e) })); }}>Delete this member</Button>
-      </div>
+        </section>],
+        ['data', 'Their data', () => <section class="card form-card">
+          <h2>Their data</h2>
+          <p class="muted">Deleting a member ends their access, progress and files for good. Their payments stay in your records without their name.</p>
+          <div class="actions">
+            <a class="btn" href={apiUrl(`/members/${m.id}/export`)} download={`${m.email}.json`}>Download their data</a>
+            <Button variant="danger" onClick={() => { if (confirm(`Delete ${m.name || m.email}? Their access, progress and files go for good, and Stripe stops charging them. Their payments stay in your records without their name.`)) void api(`/members/${m.id}`, 'DELETE').then(() => navigate('/members')).catch((e) => setMessage({ tone: 'error', text: describe(e) })); }}>Delete this member</Button>
+          </div>
+        </section>],
+      ]} />
     </>
   );
 }
@@ -195,7 +202,8 @@ function Give({ m, reload }: { m: CustomerDetail; reload: () => void }) {
     reload();
   });
   return (
-    <form class="inset" onSubmit={onSubmit}>
+    <form class="card form-card" onSubmit={onSubmit}>
+      <h2>Give access</h2>
       {error && <Notice tone="error">{error}</Notice>}
       <div class="form-grid">
         <Select label="Give access to" value={product} onValue={setProduct} options={[['', 'Choose a product'], ...products.map((p): [string, string] => [p.id, p.name])]} />
@@ -232,9 +240,13 @@ function Payments({ m, reload }: { m: CustomerDetail; reload: () => void }) {
   return <section class="card"><h2 class="card__title">Payments</h2><Loading result={result}>{() => result.state === 'ready' && <OrderList orders={result.data.data} reload={() => { again(); reload(); }} />}</Loading></section>;
 }
 
+function None({ result, title }: { result: Loaded<unknown>; title: string }) {
+  return <section class="card"><h2 class="card__title">{title}</h2><Loading result={result}>{() => <p class="muted">None yet.</p>}</Loading></section>;
+}
+
 function Certificates({ m }: { m: CustomerDetail }) {
   const [result, reload] = useLoad(() => api<{ data: Certificate[] }>(`/certificates?member=${m.id}`), [m.id]);
-  if (result.state !== 'ready' || result.data.data.length === 0) return null;
+  if (result.state !== 'ready' || result.data.data.length === 0) return <None result={result} title="Certificates" />;
   const change = (c: Certificate, body: Record<string, unknown>) => { void api(`/certificates/${c.id}`, 'PATCH', body).then(reload); };
   return (
     <section class="card"><h2 class="card__title">Certificates</h2><ul class="plain-list">{result.data.data.map((c) => (
@@ -250,7 +262,7 @@ function Certificates({ m }: { m: CustomerDetail }) {
 
 function Reports({ m }: { m: CustomerDetail }) {
   const [result] = useLoad(() => api<{ data: Delivery[] }>(`/deliveries?member=${m.id}`), [m.id]);
-  if (result.state !== 'ready' || result.data.data.length === 0) return null;
+  if (result.state !== 'ready' || result.data.data.length === 0) return <None result={result} title="Made for them" />;
   return <section class="card"><h2 class="card__title">Made for them</h2><ul class="plain-list">{result.data.data.map((d) => (
     <li key={d.id}><span>{d.title}<div class="muted small">Order {d.order_ref} · {formatDate(d.created_at)}</div></span><span class="muted small">{d.asked_at ? 'Waiting for a new copy' : d.gone_at ? 'Copy deleted' : 'In their library'}</span></li>
   ))}</ul></section>;

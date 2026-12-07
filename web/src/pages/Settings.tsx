@@ -1,6 +1,5 @@
-/** The account's settings (owners). Features add their own cards. */
+/** The account's settings (owners). A tab for each part. */
 
-import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { loadAccountSettings } from '../accountSettings';
 import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '../api';
@@ -13,6 +12,7 @@ import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
 import { useSession } from '../session';
+import { Tabs, type Tab } from '../tabs';
 import { Button, Checkbox, CopyText, Field, formatDate, FromHub, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 const WEEKDAYS: Array<[string, string]> = [
@@ -23,32 +23,25 @@ const DATE_FORMATS: Array<[string, string]> = [
   ['', "As each person's browser does"], ['dmy', '31/12/2026'], ['mdy', '12/31/2026'], ['ymd', '2026-12-31'],
 ];
 
-const SECTIONS: Array<[string, string, () => JSX.Element]> = [
-  ['set-business', 'Business', () => <Business />],
-  ['set-portal', 'Member area', () => <PortalCard />],
-  ['set-certificates', 'Certificates', () => <CertificateCard />],
-  ['set-payments', 'Payments', () => <StripeCard />],
-  ['set-email', 'Email', () => <EmailCard />],
-  ['set-files', 'Files', () => <FilesCard />],
-  ['set-reports', 'Reports', () => <ReportsCard />],
-  ['set-hooks', 'Webhooks', () => <WebhooksCard />],
-  ['set-keys', 'API keys', () => <ApiKeys />],
-  ['set-backups', 'Backups', () => <BackupCard />],
+const TABS: Tab[] = [
+  ['business', 'Business', () => <Business />],
+  ['portal', 'Member area', () => <PortalCard />],
+  ['certificates', 'Certificates', () => <CertificateCard />],
+  ['payments', 'Payments', () => <StripeCard />],
+  ['email', 'Email', () => <EmailCard />],
+  ['files', 'Files', () => <FilesCard />],
+  ['reports', 'Reports', () => <ReportsCard />],
+  ['webhooks', 'Webhooks', () => <WebhooksCard />],
+  ['keys', 'API keys', () => <ApiKeys />],
+  ['backups', 'Backups', () => <BackupCard />],
 ];
 
 export function SettingsPage() {
   useTitle('Settings');
   return (
     <>
-      <PageHeader title="Settings" intro="How Members works for this business." />
-      <nav class="jump" aria-label="Settings sections">
-        {SECTIONS.map(([id, label]) => (
-          <button key={id} type="button" class="chip" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })}>{label}</button>
-        ))}
-      </nav>
-      <div class="settings">
-        {SECTIONS.map(([id, , render]) => <div key={id} id={id} class="settings__group">{render()}</div>)}
-      </div>
+      <PageHeader title="Settings" />
+      <Tabs label="Settings" tabs={TABS} />
     </>
   );
 }
@@ -64,8 +57,8 @@ function Business() {
   });
   return <Loading result={result}>{() => result.state === 'ready' && (
     <>
-      <AccountName locked={result.data.settings.locked} />
-      <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} />
+      <div class="columns"><AccountName locked={result.data.settings.locked} />
+      <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} /></div>
       <GeneralForm initial={result.data.settings.general} zones={result.data.zones} locked={result.data.settings.locked} />
     </>
   )}</Loading>;

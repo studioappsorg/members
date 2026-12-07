@@ -6,6 +6,7 @@ import { useDirty, useTitle } from '../hooks';
 import { moved, Order } from '../lists';
 import { MarkdownField, settled } from '../markdown';
 import { Link, navigate } from '../router';
+import { Tabs } from '../tabs';
 import { Button, Checkbox, CopyText, count, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export function Courses() {
@@ -39,14 +40,15 @@ function Body({ c, act, reload }: { c: Programme; act: Act; reload: () => void }
     <>
       <p class="crumbs"><Link href="/content?tab=courses">← Courses</Link></p>
       <PageHeader title={c.title} actions={<Button variant="primary" onClick={addModule}>Add a module</Button>} />
-      <div class="columns">
-        <div>
+      <Tabs label={c.title} tabs={[
+        ['lessons', 'Lessons', () => <>
           {c.modules.length === 0 && <EmptyState title="No modules yet"><p>Add a module, then lessons in it.</p></EmptyState>}
           {c.modules.map((m, n) => <Module key={m.id} c={c} m={m} n={n} act={act} />)}
-        </div>
-        <div><Settings key={c.id} c={c} onSaved={reload} /><Progress id={c.id} />
-          <div class="danger-zone"><Button variant="danger" onClick={() => { if (confirm(`Delete ${c.title} and everyone's progress in it?`)) void api(`/programmes/${c.id}`, 'DELETE').then(() => navigate('/content?tab=courses')); }}>Delete this course</Button></div></div>
-      </div>
+        </>],
+        ['about', 'About', () => <Settings key={c.id} c={c} onSaved={reload} />],
+        ['progress', 'Progress', () => <Progress id={c.id} />],
+        ['delete', 'Delete', () => <section class="card form-card"><p class="muted">Deleting a course also deletes everyone's progress in it.</p><div><Button variant="danger" onClick={() => { if (confirm(`Delete ${c.title} and everyone's progress in it?`)) void api(`/programmes/${c.id}`, 'DELETE').then(() => navigate('/content?tab=courses')); }}>Delete this course</Button></div></section>],
+      ]} />
     </>
   );
 }
@@ -81,14 +83,14 @@ function Settings({ c, onSaved }: { c: Programme; onSaved: () => void }) {
       <h2>About the course</h2>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
-      <Field label="Title" value={v.title} onValue={(title) => set({ title })} required />
+      <div class="form-grid"><Field label="Title" value={v.title} onValue={(title) => set({ title })} required />
+        <Field label="Group link (optional)" type="url" value={v.group_url} onValue={(group_url) => set({ group_url })} hint="Where members of this course talk to each other." /></div>
       <TextArea label="What it's about" value={v.summary} onValue={(summary) => set({ summary })} />
       <Select label="Lessons open" value={v.pacing} onValue={(p) => set({ pacing: p as Programme['pacing'] })} options={[['open', 'All at once'], ['drip', 'A module at a time, on a schedule'], ['sequential', 'Each when the one before is done']]} />
       {v.pacing === 'drip' && <Field label="Days between modules" type="number" value={String(v.drip_days)} onValue={(n) => set({ drip_days: Number(n) || 1 })} />}
-      <Checkbox label="Published" checked={v.published} onChecked={(published) => set({ published })} hint={`Members can't see drafts. ${modules.length === 0 ? 'Add lessons first.' : ''}`} />
-      <Checkbox label="Give a certificate" checked={v.certificate} onChecked={(certificate) => set({ certificate })} hint="When every lesson that isn't optional is done." />
+      <div class="form-grid"><Checkbox label="Published" checked={v.published} onChecked={(published) => set({ published })} hint={`Members can't see drafts. ${modules.length === 0 ? 'Add lessons first.' : ''}`} />
+      <Checkbox label="Give a certificate" checked={v.certificate} onChecked={(certificate) => set({ certificate })} hint="When every lesson that isn't optional is done." /></div>
       {v.certificate && <Field label="Extra line on the certificate" value={v.cert_line} onValue={(cert_line) => set({ cert_line })} placeholder="12 hours of study" />}
-      <Field label="Group link (optional)" type="url" value={v.group_url} onValue={(group_url) => set({ group_url })} hint="Where members of this course talk to each other." />
       <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
     </form>
   );
@@ -98,7 +100,8 @@ interface Standing { id: string; name: string; done: number; of: number; complet
 
 function Progress({ id }: { id: string }) {
   const [result] = useLoad(() => api<{ data: Standing[] }>(`/programmes/${id}/progress`), [id]);
-  if (result.state !== 'ready' || result.data.data.length === 0) return null;
+  if (result.state !== 'ready') return <Loading result={result}>{() => null}</Loading>;
+  if (result.data.data.length === 0) return <EmptyState title="No one yet"><p>Members who can open this course show here.</p></EmptyState>;
   return (
     <section class="card"><h2 class="card__title">{count(result.data.data.length, 'member')}</h2><ul class="plain-list">{result.data.data.map((s) => (
       <li key={s.id}><Link href={`/members/${s.id}`}>{s.name}</Link><span class="muted small">{s.complete ? 'Finished' : `${s.done} of ${s.of} · ${s.at}`}</span></li>

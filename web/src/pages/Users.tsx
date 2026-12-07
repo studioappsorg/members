@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { roleName } from '../accountSettings';
 import { api, type Member } from '../api';
 import { resetMembers, useTitle } from '../hooks';
+import { Tabs } from '../tabs';
 import { useHub, useIsOwner, useSession } from '../session';
 import { Button, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
@@ -17,13 +18,8 @@ export function Users() {
     setError(null);
     work().then(changed).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
-  return (
-    <>
-      <PageHeader title="Users" intro={hub
-        ? 'The people who can open Members in this account. Add people and change their roles in StudioHub.'
-        : 'The people who log in to this account. Owners run Settings and add users.'} />
-      {error && <Notice tone="error">{error}</Notice>}
-      <Loading result={result}>{() => result.state === 'ready' && (
+  const list = (
+    <Loading result={result}>{() => result.state === 'ready' && (
         <table class="table">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last login</th>{owner && <th><span class="sr-only">Actions</span></th>}</tr></thead>
           <tbody>
@@ -44,7 +40,14 @@ export function Users() {
           </tbody>
         </table>
       )}</Loading>
-      {owner && <AddUser onAdded={changed} />}
+  );
+  return (
+    <>
+      <PageHeader title="Users" intro={hub
+        ? 'The people who can open Members in this account. Add people and change their roles in StudioHub.'
+        : 'The people who log in to this account. Owners run Settings and add users.'} />
+      {error && <Notice tone="error">{error}</Notice>}
+      {owner ? <Tabs label="Users" tabs={[['users', 'Users', () => list], ['add', 'Add someone', () => <AddUser onAdded={changed} />]]} /> : list}
     </>
   );
 }

@@ -7,6 +7,7 @@ import { Opens } from '../opens';
 import { useTitle } from '../hooks';
 import { describePrice } from '../prices';
 import { Link, navigate } from '../router';
+import { Tabs } from '../tabs';
 import { Button, Checkbox, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export const TYPES: Array<[ProductType, string]> = [
@@ -84,16 +85,14 @@ function ProductBody({ product, reload }: { product: Product; reload: () => void
         {product.status === 'live' && <Button onClick={() => status('draft')}>Take off sale</Button>}
         {product.status !== 'archived' && <Button onClick={() => status('archived')}>Archive</Button>}
       </>} />
-      <p style={{ marginBottom: '16px' }}><StatusBadge status={product.status} /> <span class="muted small">{product.status === 'archived' ? "Can't be bought. Members who have it keep it." : product.status === 'draft' ? "Can't be bought yet." : 'On sale.'}</span></p>
+      <p class="status-line"><StatusBadge status={product.status} /> <span class="muted small">{product.status === 'archived' ? "Can't be bought. Members who have it keep it." : product.status === 'draft' ? "Can't be bought yet." : 'On sale.'}</span></p>
       {error && <Notice tone="error">{error}</Notice>}
-      <div class="columns">
-        <Details key={product.id} product={product} onSaved={reload} />
-        <div>
-          <Prices product={product} reload={reload} />
-          <Opens product={product} />
-          <Pack product={product} />
-        </div>
-      </div>
+      <Tabs label={product.name} tabs={[
+        ['details', 'Details', () => <Details key={product.id} product={product} onSaved={reload} />],
+        ['prices', 'Prices', () => <Prices product={product} reload={reload} />],
+        ['opens', 'What it opens', () => <Opens product={product} />],
+        ['bonuses', 'Bonuses', () => <Pack product={product} />],
+      ]} />
     </>
   );
 }
@@ -109,19 +108,21 @@ function Details({ product, onSaved }: { product: Product; onSaved: () => void }
       <h2>Details</h2>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
-      <Field label="Name" value={v.name} onValue={(name) => set({ name })} required />
-      <Select label="What it is" value={v.type} onValue={(type) => set({ type: type as ProductType })} options={TYPES} />
-      <Field label="One line about it" value={v.summary} onValue={(summary) => set({ summary })} />
-      <TextArea label="Description" rows={6} value={v.description} onValue={(description) => set({ description })} hint="Markdown works." />
-      <Field label="Picture address" type="url" value={v.image_url} onValue={(image_url) => set({ image_url })} placeholder="https://…" />
-      <details><summary>Made to order</summary>
+      <div class="form-grid">
+        <Field label="Name" value={v.name} onValue={(name) => set({ name })} required />
+        <Select label="What it is" value={v.type} onValue={(type) => set({ type: type as ProductType })} options={TYPES} />
+        <Field label="One line about it" value={v.summary} onValue={(summary) => set({ summary })} />
+        <Field label="Web address name" value={v.slug} onValue={(slug) => set({ slug })} required />
+        <Field label="Picture address" type="url" value={v.image_url} onValue={(image_url) => set({ image_url })} placeholder="https://…" />
+      </div>
+      <TextArea label="Description" rows={3} value={v.description} onValue={(description) => set({ description })} hint="Markdown works." />
+      <div class="columns"><details><summary>Made to order</summary>
         <Field label="Address of the app that makes it" type="url" value={v.maker_url} onValue={(maker_url) => set({ maker_url })} hint="It's sent each order, and delivers the finished file. Leave blank for ordinary products." />
       </details>
       <details><summary>Download limits</summary><div class="form-grid">
         <Field label="Times each file can be downloaded" type="number" placeholder="No limit" value={String(v.max_downloads ?? '')} onValue={(n) => set({ max_downloads: n ? Number(n) : null })} />
         <Field label="Days after getting it" type="number" placeholder="No limit" value={String(v.download_days ?? '')} onValue={(n) => set({ download_days: n ? Number(n) : null })} />
-      </div></details>
-      <Field label="Web address name" value={v.slug} onValue={(slug) => set({ slug })} required />
+      </div></details></div>
       <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
     </form>
   );

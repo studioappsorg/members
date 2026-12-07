@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.0 (unreleased)
+
+- **Side panels**, as in Ledger and StudioHub: Needs attention on the left, Help on the right. What's in them is sample content for now.
+- **An app, not a web site:** the window no longer scrolls on a computer. Settings, products, members, courses, live sessions and pages are tabs, each with its own address, and only long lists and long text scroll.
+
+## 0.1.0 (8 December 2026)
 
 The first version:
 

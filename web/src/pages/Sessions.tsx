@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { api, type Occurrence, type Series } from '../api';
 import { useTitle } from '../hooks';
 import { Link, navigate } from '../router';
+import { Tabs } from '../tabs';
 import { Button, Checkbox, count, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 const REPEATS: Array<[Series['repeats'], string]> = [['none', 'Just once'], ['weekly', 'Every week'], ['fortnightly', 'Every fortnight'], ['monthly', 'Every month']];
@@ -44,8 +45,8 @@ function SeriesForm({ initial, onSave, onCancel }: { initial: Form; onSave: (v: 
         {v.repeats !== 'none' && <label class="field"><span>Until</span><input type="date" required value={v.until ?? ''} onInput={(e) => set({ until: e.currentTarget.value })} /></label>}
       </div>
       <Field label="Meeting link" type="url" value={v.join_url} onValue={(join_url) => set({ join_url })} placeholder="https://zoom.us/j/…" hint="Members can use it from 15 minutes before the start." />
-      <Checkbox label="Email a reminder the day before" checked={v.remind_day} onChecked={(remind_day) => set({ remind_day })} />
-      <Checkbox label="Email a reminder an hour before" checked={v.remind_hour} onChecked={(remind_hour) => set({ remind_hour })} />
+      <div class="form-grid"><Checkbox label="Email a reminder the day before" checked={v.remind_day} onChecked={(remind_day) => set({ remind_day })} />
+      <Checkbox label="Email a reminder an hour before" checked={v.remind_hour} onChecked={(remind_hour) => set({ remind_hour })} /></div>
       <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button>{onCancel && <Button onClick={onCancel}>Cancel</Button>}</div>
     </form>
   );
@@ -68,10 +69,10 @@ function Body({ s, reload }: { s: Series; reload: () => void }) {
       <p class="crumbs"><Link href="/content?tab=sessions">← Live sessions</Link></p>
       <PageHeader title={s.title} intro={`Times are for ${timezone.replace(/_/g, ' ')}.`} actions={<Button variant="danger" onClick={() => { if (confirm(`Delete ${s.title} and all its sessions?`)) void api(`/series/${id}`, 'DELETE').then(() => navigate('/content?tab=sessions')); }}>Delete</Button>} />
       {error && <Notice tone="error">{error}</Notice>}
-      <div class="columns">
-        <SeriesForm key={id} initial={{ title, description, starts, minutes, repeats, until, join_url, remind_day, remind_hour }} onSave={async (v) => { await api(`/series/${id}`, 'PUT', v); reload(); }} />
-        <section class="card"><h2 class="card__title">{count(occurrences.length, 'session')}</h2><ul class="plain-list">{occurrences.map((o) => <Row key={o.id} o={o} past={new Date(o.ends_at) < now} act={act} />)}</ul></section>
-      </div>
+      <Tabs label={s.title} tabs={[
+        ['dates', 'Dates', () => <section class="card"><h2 class="card__title">{count(occurrences.length, 'session')}</h2><ul class="plain-list">{occurrences.map((o) => <Row key={o.id} o={o} past={new Date(o.ends_at) < now} act={act} />)}</ul></section>],
+        ['settings', 'Settings', () => <SeriesForm key={id} initial={{ title, description, starts, minutes, repeats, until, join_url, remind_day, remind_hour }} onSave={async (v) => { await api(`/series/${id}`, 'PUT', v); reload(); }} />],
+      ]} />
     </>
   );
 }

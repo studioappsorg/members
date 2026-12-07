@@ -1,6 +1,5 @@
 /** What members read and take: courses, pages, live sessions and announcements. */
 
-import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { api, type Collection, type FileInfo, type PageItem } from '../api';
 import { useDirty, useTitle } from '../hooks';
@@ -9,22 +8,21 @@ import { Courses } from './Courses';
 import { SeriesList } from './Sessions';
 import { MarkdownField, settled } from '../markdown';
 import { FilePicker, moved, Order } from '../lists';
-import { Link, navigate, useQuery } from '../router';
+import { Link, navigate } from '../router';
+import { Tabs, type Tab } from '../tabs';
 import { Button, Checkbox, count, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
 
-const TABS: Array<[key: string, label: string, render: () => JSX.Element]> = [
+const TABS: Tab[] = [
   ['courses', 'Courses', () => <Courses />], ['pages', 'Pages', () => <Collections />], ['sessions', 'Live sessions', () => <SeriesList />],
   ['news', 'Announcements', () => <Announcements />], ['questions', 'Questions', () => <Questions />],
 ];
 
 export function ContentPage() {
   useTitle('Content');
-  const tab = useQuery().get('tab') ?? 'courses';
   return (
     <>
       <PageHeader title="Content" intro="What members learn, read and join. Add it to a product to share it." />
-      <div class="tabs" role="tablist">{TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} class={tab === key ? 'is-active' : ''} onClick={() => navigate(`/content?tab=${key}`)}>{label}</button>)}</div>
-      {(TABS.find(([key]) => key === tab) ?? TABS[0]!)[2]()}
+      <Tabs label="Content" tabs={TABS} />
     </>
   );
 }
@@ -95,17 +93,26 @@ function ItemForm({ item, files, portal }: { item: PageItem; files: FileInfo[]; 
   return (
     <>
       <p class="crumbs"><Link href={back}>← Back to the collection</Link></p>
-      <form class="card form-card" onSubmit={onSubmit}>
+      <form class="tabform" onSubmit={onSubmit}>
         {error && <Notice tone="error">{error}</Notice>}
-        <Field label="Title" value={v.title} onValue={(title) => set({ title })} required />
-        <Field label="Video link (optional)" value={v.video_url} onValue={(video_url) => set({ video_url })} placeholder="https://vimeo.com/…" hint="Vimeo, YouTube or Bunny Stream." />
-        <MarkdownField label="Page" value={v.body} onValue={(body) => set({ body })} />
-        <FilePicker files={files} chosen={v.file_ids} onChosen={(file_ids) => set({ file_ids })} />
-        <Checkbox label="Published" checked={v.status === 'published'} onChecked={(on) => set({ status: on ? 'published' : 'draft' })} hint="Members can't see drafts." />
-        <Checkbox label="Free preview" checked={v.preview} onChecked={(preview) => set({ preview })} hint="Anyone can read it without signing in. Its files stay private." />
-        {v.preview && v.status === 'published' && <p class="small">Share it: <CopyText text={`${portal}/preview/${item.id}`} /></p>}
-        <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button><span class="save-status" role="status">{dirty ? 'Not saved yet' : 'Saved'}</span>
-          <Button variant="danger" onClick={() => { if (confirm(`Delete ${v.title}?`)) void api(`/items/${item.id}`, 'DELETE').then(() => navigate(back)); }}>Delete</Button></div>
+        <div class="tabform__top">
+          <Field label="Title" value={v.title} onValue={(title) => set({ title })} required />
+          <span class="save-status" role="status">{dirty ? 'Not saved yet' : 'Saved'}</span>
+          <Button type="submit" variant="primary" busy={busy}>Save</Button>
+        </div>
+        <Tabs label="Page" tabs={[
+          ['words', 'Words', () => <MarkdownField label="Page" value={v.body} onValue={(body) => set({ body })} />],
+          ['extras', 'Video and files', () => <div class="card form-card">
+            <Field label="Video link (optional)" value={v.video_url} onValue={(video_url) => set({ video_url })} placeholder="https://vimeo.com/…" hint="Vimeo, YouTube or Bunny Stream." />
+            <FilePicker files={files} chosen={v.file_ids} onChosen={(file_ids) => set({ file_ids })} />
+          </div>],
+          ['publish', 'Publishing', () => <div class="card form-card">
+            <Checkbox label="Published" checked={v.status === 'published'} onChecked={(on) => set({ status: on ? 'published' : 'draft' })} hint="Members can't see drafts." />
+            <Checkbox label="Free preview" checked={v.preview} onChecked={(preview) => set({ preview })} hint="Anyone can read it without signing in. Its files stay private." />
+            {v.preview && v.status === 'published' && <p class="small">Share it: <CopyText text={`${portal}/preview/${item.id}`} /></p>}
+            <div><Button variant="danger" onClick={() => { if (confirm(`Delete ${v.title}?`)) void api(`/items/${item.id}`, 'DELETE').then(() => navigate(back)); }}>Delete this page</Button></div>
+          </div>],
+        ]} />
       </form>
     </>
   );

@@ -187,7 +187,7 @@ def onboard(request: Request, conn: Db, main: MainDb, who: OwnerKey) -> dict[str
     if not billing.platform_key():
         raise ProblemError(409, "not-hosted", "Connect Stripe with a secret key here")
     where = place_of(request)
-    url = billing.onboard(conn, main, where.account_id, f"{where.app_url}settings")
+    url = billing.onboard(conn, main, where.account_id, f"{where.app_url}settings?tab=payments")
     with transaction(conn):
         audit.record(conn, who, "settings", "stripe", "connecting")
     return {"url": url}

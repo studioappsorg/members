@@ -8,7 +8,7 @@ import { Loading, PageHeader, useLoad } from '../ui';
 
 const STEPS: Record<string, [label: string, href: string]> = {
   product: ['Create your first product, and make it live', '/products'],
-  stripe: ['Connect Stripe', '/settings'],
+  stripe: ['Connect Stripe', '/settings?tab=payments'],
   sale: ['Share its link and make your first sale', '/products'],
 };
 
