@@ -7,6 +7,7 @@ import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '..
 import { useTitle } from '../hooks';
 import { EmailCard } from './SettingsEmail';
 import { FilesCard } from './SettingsFiles';
+import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
 import { useSession } from '../session';
@@ -23,6 +24,7 @@ const DATE_FORMATS: Array<[string, string]> = [
 const SECTIONS: Array<[string, string, () => JSX.Element]> = [
   ['set-business', 'Business', () => <Business />],
   ['set-portal', 'Member area', () => <PortalCard />],
+  ['set-payments', 'Payments', () => <StripeCard />],
   ['set-email', 'Email', () => <EmailCard />],
   ['set-files', 'Files', () => <FilesCard />],
   ['set-keys', 'API keys', () => <ApiKeys />],

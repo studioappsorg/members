@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · {{ business }}{% endblock %}
+{% block robots %}all{% endblock %}
+{% block main %}
+<div class="narrow narrow--wide">
+{% if product.image_url %}<img class="cover" src="{{ product.image_url }}" alt="">{% endif %}
+<h1>{{ product.name }}</h1>
+{% if product.description %}<div class="prose">{{ markdown(product.description) }}</div>{% elif product.summary %}<p>{{ product.summary }}</p>{% endif %}
+{% if owned %}<p class="good">You already have this. <a href="{{ base }}/p/{{ product.slug }}">Open it</a></p>
+{% elif not prices %}<p class="quiet">This can't be bought just yet.</p>
+{% else %}{% for p, words in prices %}
+<form class="card offer" method="post" action="{{ base }}/buy/{{ product.slug }}">
+  <input type="hidden" name="price" value="{{ p.id }}">
+  <strong>{{ words }}</strong>
+  {% if p.kind == 'free' and not member %}<label>Your email address<input type="email" name="email" required autocomplete="email"></label>{% endif %}
+  <button class="button">{{ 'Get it' if p.kind == 'free' else 'Start' if p.trial_days else 'Buy' }}</button>
+</form>{% endfor %}{% endif %}
+</div>
+{% endblock %}

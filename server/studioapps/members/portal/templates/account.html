@@ -8,6 +8,9 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <button class="button">Save</button>
 </form>
-{% block billing %}{% endblock %}
+{% if orders or member.stripe_customer %}<section class="card"><h2>Payments</h2>
+{% if orders %}<ul class="plain">{% for o in orders %}<li><span>{{ o.product }}<br><span class="quiet">{{ ctx.day(o.created_at) }}{% if o.status == 'refunded' %} · refunded{% endif %}</span></span><span>{{ money(o.amount, o.currency) }}{% if o.invoice_url %}<br><a href="{{ o.invoice_url }}">Tax invoice</a>{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+{% if member.stripe_customer %}<form method="post" action="{{ base }}/billing"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Manage billing</button></form>{% endif %}
+</section>{% endif %}
 <form method="post" action="{{ base }}/signout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Sign out</button></form>
 {% endblock %}

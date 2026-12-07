@@ -2,8 +2,9 @@
 
 import { useState } from 'preact/hooks';
 import { formatDay } from '../accountSettings';
-import { api, type Customer, type CustomerDetail, type Holding, type Product } from '../api';
+import { api, type Customer, type CustomerDetail, type Holding, type Order, type Product } from '../api';
 import { useTitle } from '../hooks';
+import { OrderList } from '../orders';
 import { Link, navigate } from '../router';
 import { Button, Checkbox, count, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, TextArea, useDebounced, useLoad, usePaged, useSubmit } from '../ui';
 
@@ -124,6 +125,7 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
       </section>
       <div class="columns">
         <Details key={m.id} m={m} onSaved={reload} />
+        <Payments m={m} reload={reload} />
         <section class="card">
           <h2 class="card__title">History</h2>
           {m.history.length === 0 && <p class="muted">Nothing yet.</p>}
@@ -147,7 +149,8 @@ function Row({ h, m, act }: { h: Holding; m: CustomerDetail; act: (work: () => P
   const toggle = () => {
     const off = h.state !== 'disabled';
     const billing = off && h.billing === 'charging' && confirm('Stripe is still charging for this. Stop the charges too?');
-    change({ enabled: !off, ...(billing ? { cancel_billing: true } : {}) });
+    const both = h.brings?.length ? confirm(`${h.brings.join(' and ')} came with it. Switch that ${off ? 'off' : 'on'} too?`) : false;
+    change({ enabled: !off, with_included: both, ...(billing ? { cancel_billing: true } : {}) });
   };
   return (
     <li style={{ flexWrap: 'wrap' }}>
@@ -216,4 +219,9 @@ function Details({ m, onSaved }: { m: CustomerDetail; onSaved: () => void }) {
       <div><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
     </form>
   );
+}
+
+function Payments({ m, reload }: { m: CustomerDetail; reload: () => void }) {
+  const [result, again] = useLoad(() => api<{ data: Order[] }>(`/orders?member=${m.id}&limit=100`), [m.id]);
+  return <section class="card"><h2 class="card__title">Payments</h2><Loading result={result}>{() => result.state === 'ready' && <OrderList orders={result.data.data} reload={() => { again(); reload(); }} />}</Loading></section>;
 }

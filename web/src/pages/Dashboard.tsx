@@ -1,39 +1,44 @@
-import { api, type Customer, type Product } from '../api';
+import { api, type DashboardInfo } from '../api';
 import { useTitle } from '../hooks';
+import { OrderList } from '../orders';
+import { money } from '../prices';
 import { Link } from '../router';
-import { count, formatDate, Loading, PageHeader, useLoad } from '../ui';
+import { useIsOwner } from '../session';
+import { Loading, PageHeader, useLoad } from '../ui';
+
+const STEPS: Record<string, [label: string, href: string]> = {
+  product: ['Create your first product, and make it live', '/products'],
+  stripe: ['Connect Stripe', '/settings'],
+  sale: ['Share its link and make your first sale', '/products'],
+};
 
 export function Dashboard() {
   useTitle('Dashboard');
-  const [result] = useLoad(async () => {
-    const [products, members] = await Promise.all([
-      api<{ data: Product[] }>('/products'), api<{ data: Customer[] }>('/members?limit=8'),
-    ]);
-    return { products: products.data, members: members.data };
-  });
+  const owner = useIsOwner();
+  const [result, reload] = useLoad(() => api<DashboardInfo>('/dashboard'));
   return (
     <>
       <PageHeader title="Dashboard" />
-      <Loading result={result}>{() => result.state === 'ready' && (
-        <div class="columns">
-          <section class="card">
-            <h2 class="card__title">Products</h2>
-            {result.data.products.length === 0 ? <p><Link href="/products">Add your first product</Link></p> : (
-              <ul class="plain-list">{result.data.products.map((p) => (
-                <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><span class="muted small">{count(p.members ?? 0, 'member')}</span></li>
-              ))}</ul>
+      <Loading result={result}>{() => {
+        if (result.state !== 'ready') return null;
+        const d = result.data;
+        return (
+          <>
+            {owner && d.steps.some((s) => !s.done) && (
+              <section class="card guide-card"><h2 class="card__title">Getting started</h2><ol class="guide-steps">{d.steps.map((s) => (
+                <li key={s.key} class={s.done ? 'is-done' : ''}><span class="guide-steps__mark" aria-hidden="true">{s.done ? '✓' : ''}</span>{s.done ? <s>{STEPS[s.key]![0]}</s> : <Link href={STEPS[s.key]![1]}>{STEPS[s.key]![0]}</Link>}</li>
+              ))}</ol></section>
             )}
-          </section>
-          <section class="card">
-            <h2 class="card__title">Newest members</h2>
-            {result.data.members.length === 0 ? <p class="muted">Nobody yet.</p> : (
-              <ul class="plain-list">{result.data.members.map((m) => (
-                <li key={m.id}><Link href={`/members/${m.id}`}>{m.name || m.email}</Link><span class="muted small">{formatDate(m.created_at)}</span></li>
-              ))}</ul>
-            )}
-          </section>
-        </div>
-      )}</Loading>
+            <div class="stats">
+              {(d.revenue.length ? d.revenue : [{ currency: 'AUD', amount: 0 }]).map((r) => <div class="stat" key={r.currency}><strong>{money(r.amount, r.currency)}</strong><span>Taken this month</span></div>)}
+              <div class="stat"><strong>{d.members.toLocaleString()}</strong><span>Members</span></div>
+              <div class="stat stat--good"><strong>{d.new_members.toLocaleString()}</strong><span>New this month</span></div>
+              {d.problems > 0 && <div class="stat stat--bad"><strong>{d.problems}</strong><span>Failed renewals</span></div>}
+            </div>
+            <section class="card"><h2 class="card__title">Recent payments</h2><OrderList orders={d.orders} who reload={reload} /></section>
+          </>
+        );
+      }}</Loading>
     </>
   );
 }

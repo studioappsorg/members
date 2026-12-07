@@ -2,11 +2,12 @@
 
 import { useState } from 'preact/hooks';
 import { api, type Price, type PriceKind, type Product, type ProductType } from '../api';
+import { Pack } from '../packs';
 import { Opens } from '../opens';
 import { useTitle } from '../hooks';
 import { describePrice } from '../prices';
 import { Link, navigate } from '../router';
-import { Button, Checkbox, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export const TYPES: Array<[ProductType, string]> = [
   ['digital', 'Digital product (files to keep)'], ['membership', 'Membership (ongoing access)'], ['bundle', 'Content bundle (pages or lessons)'],
@@ -90,6 +91,7 @@ function ProductBody({ product, reload }: { product: Product; reload: () => void
         <div>
           <Prices product={product} reload={reload} />
           <Opens product={product} />
+          <Pack product={product} />
         </div>
       </div>
     </>
@@ -145,8 +147,11 @@ function Prices({ product, reload }: { product: Product; reload: () => void }) {
   );
 }
 
-function PriceExtras(_: { product: Product; price: Price }) {
-  return null;
+/** The link that sells at a price. */
+function PriceExtras({ product, price }: { product: Product; price: Price }) {
+  const [portal] = useLoad(() => api<{ url: string }>('/settings/portal'));
+  if (product.status !== 'live' || portal.state !== 'ready') return null;
+  return <div class="small"><CopyText text={`${portal.data.url}/buy/${product.slug}${product.prices.filter((p) => p.active).length > 1 ? `?price=${price.id}` : ''}`} /></div>;
 }
 
 function NewPrice({ productId, onDone }: { productId: string; onDone: () => void }) {
@@ -160,7 +165,7 @@ function NewPrice({ productId, onDone }: { productId: string; onDone: () => void
   const [label, setLabel] = useState('');
   const { busy, error, onSubmit } = useSubmit(async () => {
     await api(`/products/${productId}/prices`, 'POST', {
-      kind, label, currency, amount: kind === 'free' ? 0 : Math.round(Number(amount) * 100),
+      kind, label, currency, amount: kind === 'free' ? 0 : Math.round(Number(amount) * (currency.toUpperCase() === 'JPY' ? 1 : 100)),
       ...(kind === 'recurring' || kind === 'plan' ? { interval } : {}),
       ...(kind === 'recurring' && trial ? { trial_days: Number(trial) } : {}),
       ...(kind === 'plan' ? { payments: Number(payments) } : {}),

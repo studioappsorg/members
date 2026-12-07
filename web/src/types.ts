@@ -109,7 +109,7 @@ export interface Product {
 
 export interface Holding {
   product_id: string; name: string; type: ProductType; state: 'active' | 'disabled' | 'ended' | 'upcoming'; source: string;
-  starts_at: string; ends_at: string | null; permanent: boolean; note: string; billing?: string; included_with?: string;
+  starts_at: string; ends_at: string | null; permanent: boolean; note: string; billing?: string; included_with?: string; brings?: string[]; subscription?: string;
 }
 
 /** A customer (never staff). */
@@ -138,3 +138,17 @@ export interface Collection { id: string; title: string; summary: string; items:
 export interface PageItem extends PageSummary { collection_id: string; body: string; video_url: string; file_ids: string[] }
 export type UnlockKind = 'collection' | 'file' | 'programme' | 'series';
 export interface Unlock { kind: UnlockKind; target_id: string; title: string }
+
+export interface Order {
+  id: string; member_id: string; product_id: string; amount: number; currency: string; status: 'paid' | 'refunded' | 'part_refunded' | 'disputed';
+  refunded: number; invoice_url: string; created_at: string; product: string; member: string; can_refund: boolean;
+}
+export interface DashboardInfo {
+  revenue: Array<{ currency: string; amount: number }>; members: number; new_members: number; problems: number; orders: Order[];
+  steps: Array<{ key: string; done: boolean }>;
+}
+export interface Included { included_id: string; name: string; days: number | null; months: number | null; from_date: string | null; to_date: string | null }
+export interface StripeInfo {
+  connected: boolean; test_mode: boolean; business: string; webhook_set: boolean; heard_at: string; grace_days: number; ask_terms: boolean;
+  webhook_url: string; version: string; events: string[]; hosted?: boolean; can_charge?: boolean;
+}

@@ -4,15 +4,18 @@
 <li class="item">
   {% if h.image_url %}<img class="item__picture" src="{{ h.image_url }}" alt="">{% endif %}
   <div class="item__body"><h3>{{ h.name }}</h3>{% if line %}<p class="quiet">{{ line }}</p>{% elif h.summary %}<p class="quiet">{{ h.summary }}</p>{% endif %}</div>
-  {% if open %}<a class="button button--small" href="{{ base }}/p/{{ h.slug }}" aria-label="Open {{ h.name }}">Open</a>{% endif %}
+  {% if open %}<a class="button button--small" href="{{ base }}/p/{{ h.slug }}" aria-label="Open {{ h.name }}">Open</a>{% elif h.renew %}<a class="button button--plain button--small" href="{{ base }}/buy/{{ h.slug }}">Renew</a>{% endif %}
 </li>
 {% endmacro %}
+{% macro status(h) -%}
+{% if h.subscription == 'problem' %}Payment problem: update your card{% elif h.of_payments and h.subscription in ('active', 'ending') %}Payment {{ h.payments }} of {{ h.of_payments }}{% elif h.subscription == 'active' %}Active · renews {{ ctx.day(h.paid_until) }}{% elif h.permanent %}{% else %}Active · ends {{ ctx.day(h.ends_at) }}{% endif %}{% if h.included_with %}{{ ' · ' if not h.permanent }}Included with {{ h.included_with }}{% endif %}
+{%- endmacro %}
 {% block main %}
 <h1>Your library</h1>
 {% if not memberships and not purchases %}
 <div class="empty"><h2>Nothing here yet</h2><p>Anything you buy or are given will be here.</p></div>
 {% endif %}
-{% if memberships %}<section><h2>Your memberships</h2><ul class="items">{% for h in memberships %}{{ holding(h, 'Active · ends ' ~ ctx.day(h.ends_at)) }}{% endfor %}</ul></section>{% endif %}
-{% if purchases %}<section><h2>Your purchases</h2><ul class="items">{% for h in purchases %}{{ holding(h, '' if h.permanent else 'Until ' ~ ctx.day(h.ends_at)) }}{% endfor %}</ul></section>{% endif %}
+{% if memberships %}<section><h2>Your memberships</h2><ul class="items">{% for h in memberships %}{{ holding(h, status(h)) }}{% endfor %}</ul></section>{% endif %}
+{% if purchases %}<section><h2>Your purchases</h2><ul class="items">{% for h in purchases %}{{ holding(h, status(h)) }}{% endfor %}</ul></section>{% endif %}
 {% if past %}<details class="past"><summary>Past memberships ({{ past|length }})</summary><ul class="items">{% for h in past %}{{ holding(h, 'Ended ' ~ ctx.day(h.ends_at), false) }}{% endfor %}</ul></details>{% endif %}
 {% endblock %}

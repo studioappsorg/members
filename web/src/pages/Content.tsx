@@ -1,9 +1,9 @@
 /** What members read and take: collections of pages (and, from 0.9, courses and live sessions). */
 
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { api, type Collection, type FileInfo, type PageItem } from '../api';
 import { useDirty, useTitle } from '../hooks';
-import { MarkdownField } from '../markdown';
+import { MarkdownField, settled } from '../markdown';
 import { Link, navigate } from '../router';
 import { Button, Checkbox, count, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
 
@@ -85,10 +85,12 @@ export function ItemPage({ id }: { id: string }) {
 function ItemForm({ item, files, portal }: { item: PageItem; files: FileInfo[]; portal: string }) {
   const [v, setV] = useState({ title: item.title, body: item.body, video_url: item.video_url, preview: item.preview, status: item.status, file_ids: item.file_ids });
   const [dirty, setDirty] = useState(false);
+  const latest = useRef(v);
+  latest.current = v;
   useTitle(v.title);
   useDirty(dirty);
   const set = (patch: Partial<typeof v>) => { setV((x) => ({ ...x, ...patch })); setDirty(true); };
-  const { busy, error, onSubmit } = useSubmit(async () => { await api(`/items/${item.id}`, 'PUT', v); setDirty(false); });
+  const { busy, error, onSubmit } = useSubmit(async () => { await settled(); await api(`/items/${item.id}`, 'PUT', latest.current); setDirty(false); });
   const back = `/content/collections/${item.collection_id}`;
   return (
     <>

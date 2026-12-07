@@ -37,7 +37,17 @@ def library(ctx: C) -> Response:
         "library.html",
         memberships=[h for h in mine if h["type"] == "membership" and not h["permanent"]],
         purchases=[h for h in mine if not (h["type"] == "membership" and not h["permanent"])],
-        past=[h for h in held if h["state"] == "ended"],
+        past=[{**h, "renew": on_sale(ctx, h["product_id"])} for h in held if h["state"] == "ended"],
+    )
+
+
+def on_sale(ctx: C, product_id: str) -> bool:
+    return bool(
+        ctx.conn.execute(
+            "SELECT 1 FROM prices pr JOIN products p ON p.id = pr.product_id"
+            " WHERE p.id = ? AND p.status = 'live' AND pr.active = 1 AND pr.kind != 'free'",
+            (product_id,),
+        ).fetchone()
     )
 
 
@@ -137,8 +147,13 @@ def zone(ctx: C, tz: Text = "", csrf: Csrf = "") -> Response:
 
 @routes.get("/account")
 def account(ctx: C) -> Response:
-    ctx.need()
-    return ctx.page("account.html")
+    member = ctx.need()
+    orders = ctx.conn.execute(
+        "SELECT o.*, p.name AS product FROM orders o JOIN products p ON p.id = o.product_id"
+        " WHERE o.member_id = ? AND o.amount > 0 ORDER BY o.id DESC LIMIT 100",
+        (member["id"],),
+    ).fetchall()
+    return ctx.page("account.html", orders=orders)
 
 
 @routes.post("/account")

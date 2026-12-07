@@ -120,6 +120,7 @@ def change(
         for t in targets:
             if removed:
                 remove(conn, t["id"], note, who)
+                conn.execute("UPDATE grants SET removed_by = 'staff' WHERE id = ?", (t["id"],))
             elif enabled is not None and bool(t["enabled"]) != enabled:
                 conn.execute("UPDATE grants SET enabled = ? WHERE id = ?", (int(enabled), t["id"]))
                 note_event(
@@ -166,7 +167,40 @@ def holdings(conn: sqlite3.Connection, member_id: str, moment: str | None = None
         best = found.get(r["product_id"])
         if best is None or _rank(entry) > _rank(best):
             found[r["product_id"]] = entry
+    for entry in found.values():  # one period following on from another reads as one
+        if entry["state"] != "active":
+            continue
+        while entry["ends_at"]:
+            on = [r for r in rows if r["product_id"] == entry["product_id"] and r["enabled"] and r["starts_at"] <= entry["ends_at"]
+                  and (r["ends_at"] is None or r["ends_at"] > entry["ends_at"])]  # fmt: skip
+            if not on:
+                break
+            entry["ends_at"] = on[0]["ends_at"]
+            entry["permanent"] = entry["ends_at"] is None
+    _add_billing(conn, member_id, found)
     return sorted(found.values(), key=lambda e: e["starts_at"], reverse=True)
+
+
+def _add_billing(conn: sqlite3.Connection, member_id: str, found: dict[str, dict[str, Any]]) -> None:
+    """How each is being paid for, and what came with what."""
+    for r in conn.execute(
+        "SELECT * FROM subscriptions WHERE member_id = ? AND status != 'cancelled' ORDER BY id", (member_id,)
+    ):
+        if r["product_id"] in found:
+            found[r["product_id"]] |= {
+                "billing": "" if r["status"] == "completed" or r["must_cancel"] else "charging",
+                "subscription": r["status"], "paid_until": r["paid_until"], "payments": r["payments"],
+                "of_payments": r["of_payments"],
+            }  # fmt: skip
+    for r in conn.execute(
+        "SELECT g.product_id, p.product_id AS parent, pr.name FROM grants g JOIN grants p ON p.id = g.parent_id"
+        " JOIN products pr ON pr.id = p.product_id WHERE g.member_id = ? AND g.removed_at IS NULL",
+        (member_id,),
+    ):
+        if r["product_id"] in found:
+            found[r["product_id"]]["included_with"] = r["name"]
+            if r["parent"] in found:
+                found[r["parent"]].setdefault("brings", []).append(found[r["product_id"]]["name"])
 
 
 def _rank(e: dict[str, Any]) -> tuple[int, str]:

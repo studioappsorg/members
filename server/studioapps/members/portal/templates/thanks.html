@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="narrow card"><h1>Thank you</h1>
+{% if free %}<p>We've emailed you a link to your library.</p>
+{% elif member %}<p>It will be in your library in a moment.</p><p><a class="button" href="{{ base }}/">Go to your library</a></p>
+{% else %}<p>We're emailing you a link to your library. It usually takes less than a minute.</p>{% endif %}
+</div>
+{% endblock %}

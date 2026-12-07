@@ -15,3 +15,6 @@ export function MarkdownField({ label, value, onValue }: { label: string; value:
   if (failed) return <TextArea label={label} rows={14} value={value} onValue={onValue} hint="Markdown works." />;
   return <div class="field"><span>{label}</span>{mod ? <mod.Writer value={value} onValue={onValue} label={label} portal={portal} /> : <p class="muted">Loading the editor…</p>}</div>;
 }
+
+/** The editor reports typing a moment after it happens; a form waits for it before saving. */
+export const settled = () => new Promise<void>((done) => { setTimeout(done, 350); });

@@ -192,6 +192,8 @@ def give(member_id: str, body: GiveIn, conn: Db, who: WriteKey) -> dict[str, Any
 
 @router.patch("/{member_id}/access/{product_id}", summary="Change, switch off or remove access")
 def change(member_id: str, product_id: str, body: ChangeIn, conn: Db, who: WriteKey) -> dict[str, Any]:
+    from .. import billing
+
     with transaction(conn):
         row = get_member(conn, member_id)
         ends = access.end_of_day(conn, body.ends_on) if body.ends_on else None
@@ -199,8 +201,12 @@ def change(member_id: str, product_id: str, body: ChangeIn, conn: Db, who: Write
             conn, member_id, product_id, who, body.enabled, ends, body.permanent, body.remove, body.note,
             body.with_included,
         )  # fmt: skip
+        if body.cancel_billing:
+            billing.stop_charging(conn, member_id, product_id)
         changed = body.model_dump(exclude_defaults=True) | {"product": product_id}
         audit.record(conn, who, "member", member_id, "access changed", changed)
+    if body.cancel_billing:
+        billing.cancel_due(conn)
     return detail(conn, row)
 
 
