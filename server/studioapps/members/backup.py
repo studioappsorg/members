@@ -6,7 +6,8 @@ An account backup is a .tar.gz made while the app keeps running:
     members.db    the account's database (products, members, access, content, settings)
 
 An install backup (`members backup`) holds the main database (logins, accounts, API
-keys) and every account's database, under accounts/<account id>/.
+keys) and, under accounts/<account id>/, every account's database and the files it keeps on this
+server. (An account's own backup is its database; files on R2 are in neither.)
 
 Databases are copied with SQLite's online backup, so each copy is consistent. Restoring an
 account copies the backup into the live database the same way (no file swapping under open
@@ -17,6 +18,7 @@ brought up to date by the usual migrations.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sqlite3
 import tarfile
@@ -90,6 +92,14 @@ def _extract(archive: Path, into: Path, limit: int = 4 << 30) -> dict[str, objec
     if not isinstance(info, dict):
         raise BackupProblem("That isn't a Members backup.")
     return info
+
+
+def _link(source: str, target: str) -> None:
+    """The same file again without copying it, where the disk allows."""
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copy2(source, target)
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +177,8 @@ def install_archive(settings: Settings, target: Path) -> Path:
             for folder in sorted(p for p in settings.accounts_dir.iterdir() if p.is_dir()):
                 if (folder / "members.db").exists():
                     _copy_database(folder / "members.db", stage / "accounts" / folder.name / "members.db")
+                if (folder / "files").is_dir():
+                    shutil.copytree(folder / "files", stage / "accounts" / folder.name / "files", copy_function=_link)
         return _tar(stage, target)
 
 

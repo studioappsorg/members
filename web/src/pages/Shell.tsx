@@ -9,6 +9,8 @@ import { useHub, useSession } from '../session';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
+import { CollectionPage, ContentPage, ItemPage } from './Content';
+import { FilesPage } from './Files';
 import { Dashboard } from './Dashboard';
 import { CustomerPage, Customers } from './Customers';
 import { ProductPage, Products } from './Products';
@@ -23,6 +25,10 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/dashboard', () => <Dashboard />],
   ['/products', () => <Products />],
   ['/products/:id', (p) => <ProductPage key={p.id} id={p.id!} />],
+  ['/content', () => <ContentPage />],
+  ['/content/collections/:id', (p) => <CollectionPage key={p.id} id={p.id!} />],
+  ['/content/pages/:id', (p) => <ItemPage key={p.id} id={p.id!} />],
+  ['/files', () => <FilesPage />],
   ['/members', () => <Customers />],
   ['/members/:id', (p) => <CustomerPage key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],

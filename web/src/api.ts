@@ -40,6 +40,10 @@ export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
 
+export function csrf(): string | null {
+  return csrfToken;
+}
+
 export function onSessionEnded(handler: () => void): void {
   onSignedOut = handler;
 }

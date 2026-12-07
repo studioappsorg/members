@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "parts.html" import file_list, video %}
+{% block title %}{{ item.title }} · {{ business }}{% endblock %}
+{% block robots %}{{ 'all' if preview else 'noindex' }}{% endblock %}
+{% block main %}
+{% if not preview %}<p><a href="{{ base }}/">← Library</a></p>{% else %}<p class="quiet">A free preview</p>{% endif %}
+<article>
+<h1>{{ item.title }}</h1>
+{{ video(item.video_url, item.title, embed) }}
+<div class="prose">{{ markdown(item.body) }}</div>
+</article>
+{% if files %}<h2>Files</h2>{{ file_list(files, base, ctx) }}{% endif %}
+{% if preview %}<div class="card join"><h2>Want the rest?</h2>
+{% for p in join %}<p><a class="button" href="{{ base }}/buy/{{ p.slug }}">Join {{ p.name }} to continue</a></p>{% endfor %}
+<p class="quiet">Already a member? <a href="{{ base }}/read/{{ item.id }}">Sign in</a></p></div>
+{% elif before or after %}<nav class="turn" aria-label="Pages">{% if before %}<a class="button button--plain" href="{{ base }}/read/{{ before.id }}">← {{ before.title }}</a>{% endif %}{% if after %}<a class="button" href="{{ base }}/read/{{ after.id }}">{{ after.title }} →</a>{% endif %}</nav>{% endif %}
+{% endblock %}

@@ -28,7 +28,7 @@ from jinja2 import Environment, PackageLoader
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-from .. import access, clock, mailout, tenancy
+from .. import access, clock, content, mailout, tenancy
 from ..accounts import token_hash
 from ..api.settings import Portal, general, portal_settings
 from ..config import Place, Settings
@@ -51,6 +51,14 @@ env = Environment(
 def render_markdown(text: str) -> Markup:
     """Markdown as HTML. Raw HTML in it is shown as text, and unsafe links are dropped."""
     return Markup(_markdown.render(text or ""))
+
+
+_PICTURE = re.compile(r'(<img src=")(pic/fil_[0-9A-Z]{26}")')
+
+
+def with_pictures(html: Markup, base: str) -> Markup:
+    """Pictures uploaded to a page are written pic/<file id>."""
+    return Markup(_PICTURE.sub(rf"\1{base}/\2", html))
 
 
 def money(amount: int, currency: str) -> str:
@@ -130,7 +138,8 @@ class Ctx:
     def page(self, template: str, status: int = 200, **data: Any) -> HTMLResponse:
         body = env.get_template(template).render(
             ctx=self, base=self.base, look=self.look, business=self.business, member=self.member, csrf=self.csrf,
-            money=money, markdown=render_markdown, **data,
+            money=money, embed=content.embed,
+            markdown=lambda text: with_pictures(render_markdown(text), self.base), **data,
         )  # fmt: skip
         return HTMLResponse(body, status, headers=HEADERS)
 
@@ -337,3 +346,12 @@ def static(name: str) -> Response:
     if name not in ("portal.css", "portal.js"):
         raise ProblemError(404, "not-found", "Not found")
     return FileResponse(HERE / "static" / name, headers={"Cache-Control": "public, max-age=600"})
+
+
+def path_base(settings: Settings, where: Place) -> str:
+    """The member area's path on this host, for links made by the staff's side."""
+    if not settings.hub:
+        first = tenancy.places(settings)
+        if not (first and first[0].account_id == where.account_id):
+            return f"{settings.prefix}/a/{where.account_id}/my"
+    return f"{settings.prefix}/my"

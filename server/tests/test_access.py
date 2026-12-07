@@ -157,7 +157,7 @@ def test_staff_give_and_end_access(
     client.patch(url, json={"permanent": True}, headers=auth)
     give(client, auth, sam, circle, ends_on=last)
     page = client.get("/my/").text
-    assert page.count("The Circle") == 1 and "Your memberships" not in page
+    assert page.count("<h3>The Circle") == 1 and "Your memberships" not in page
     client.patch(url, json={"remove": True}, headers=auth)
     assert "The Circle" not in client.get("/my/").text
     assert csrf

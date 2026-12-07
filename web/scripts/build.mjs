@@ -5,15 +5,18 @@
 //                                                   the server uses this when MEMBERS_WEB_WATCH=1
 import { build, context } from 'esbuild';
 import { watch as watchFile } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, rm } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
 const options = {
-  entryPoints: ['src/main.tsx'],
+  // The writing editor (Milkdown) is a chunk of its own, loaded only when it's opened.
+  entryPoints: { app: 'src/main.tsx' },
   bundle: true,
   format: 'esm',
   target: 'es2022',
-  outfile: 'dist/app.js',
+  splitting: true,
+  outdir: 'dist',
+  chunkNames: 'chunks/[name]-[hash]',
   jsx: 'automatic',
   jsxImportSource: 'preact',
   sourcemap: true,
@@ -23,8 +26,12 @@ const options = {
 
 const STATIC = [['index.html', 'dist/index.html'], ['src/styles.css', 'dist/styles.css'], ['favicon.svg', 'dist/favicon.svg']];
 
+await rm('dist/chunks', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 for (const [from, to] of STATIC) await copyFile(from, to);
+// The writing editor's styles.
+await build({ entryPoints: { writer: 'src/writer.css' }, bundle: true, outdir: 'dist', minify: !watch, logLevel: 'warning',
+              loader: { '.woff2': 'file', '.woff': 'file', '.svg': 'dataurl' } });
 if (watch) {
   await (await context(options)).watch();
   if (process.argv.includes('--with-parent')) {

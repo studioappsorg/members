@@ -1,0 +1,14 @@
+{% macro file_list(files, base, ctx) %}
+<ul class="items">
+{% for f in files %}
+  <li class="item"><span class="kind" aria-hidden="true">{{ f.kind }}</span>
+    <div class="item__body"><h3>{{ f.title }}</h3><p class="quiet">{{ f.kind }}, {{ f.size }} · {{ ctx.day(f.updated) }}</p></div>
+    {% if f.pdf %}<a class="button button--plain button--small" href="{{ base }}/download/{{ f.id }}?view=1" target="_blank" rel="noopener">Read</a>{% endif %}
+    <a class="button button--small" href="{{ base }}/download/{{ f.id }}" aria-label="Download {{ f.title }}">Download</a></li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% macro video(url, title, embed) %}
+{% set src = embed(url) if url else None %}
+{% if src %}<div class="video"><iframe src="{{ src }}" title="{{ title }}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>{% endif %}
+{% endmacro %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "parts.html" import file_list %}
+{% block title %}{{ held.name }} · {{ business }}{% endblock %}
+{% block main %}
+<p><a href="{{ base }}/">← Library</a></p>
+<h1>{{ held.name }}</h1>
+{% if about %}<div class="prose">{{ markdown(about) }}</div>{% endif %}
+{% block extra %}{% endblock %}
+{% if files %}<h2>Downloads</h2>{{ file_list(files, base, ctx) }}{% endif %}
+{% for c, items in collections %}
+<h2>{{ c.title }}</h2>{% if c.summary %}<p class="quiet">{{ c.summary }}</p>{% endif %}
+{% if items %}<ol class="pages">{% for i in items %}<li><a href="{{ base }}/read/{{ i.id }}">{{ i.title }}</a></li>{% endfor %}</ol>{% else %}<p class="quiet">Coming soon.</p>{% endif %}
+{% endfor %}
+{% endblock %}

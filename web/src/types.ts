@@ -104,6 +104,7 @@ export type ProductType = 'membership' | 'digital' | 'bundle';
 export interface Product {
   id: string; name: string; slug: string; type: ProductType; summary: string; description: string; image_url: string;
   status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number;
+  max_downloads: number | null; download_days: number | null;
 }
 
 export interface Holding {
@@ -125,3 +126,15 @@ export interface CustomerDetail extends Customer {
 }
 
 export interface PortalSettings { accent: string; logo_url: string; support_email: string; help_url: string; terms_url: string; url: string }
+
+export interface FileInfo {
+  id: string; title: string; filename: string; content_type: string; size: number; updated_at: string | null; versions: number; downloads: number;
+}
+export interface FileStorage {
+  endpoint: string; bucket: string; region: string; access_key: string; secret_set: boolean; configured: boolean; by_server: boolean;
+}
+export interface PageSummary { id: string; title: string; preview: boolean; status: 'draft' | 'published' }
+export interface Collection { id: string; title: string; summary: string; items: PageSummary[] }
+export interface PageItem extends PageSummary { collection_id: string; body: string; video_url: string; file_ids: string[] }
+export type UnlockKind = 'collection' | 'file' | 'programme' | 'series';
+export interface Unlock { kind: UnlockKind; target_id: string; title: string }

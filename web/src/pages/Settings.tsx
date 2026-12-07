@@ -6,6 +6,7 @@ import { loadAccountSettings } from '../accountSettings';
 import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '../api';
 import { useTitle } from '../hooks';
 import { EmailCard } from './SettingsEmail';
+import { FilesCard } from './SettingsFiles';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
 import { useSession } from '../session';
@@ -23,6 +24,7 @@ const SECTIONS: Array<[string, string, () => JSX.Element]> = [
   ['set-business', 'Business', () => <Business />],
   ['set-portal', 'Member area', () => <PortalCard />],
   ['set-email', 'Email', () => <EmailCard />],
+  ['set-files', 'Files', () => <FilesCard />],
   ['set-keys', 'API keys', () => <ApiKeys />],
   ['set-backups', 'Backups', () => <BackupCard />],
 ];

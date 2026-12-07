@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Your library · {{ business }}{% endblock %}
-{% macro holding(h, line) %}
+{% macro holding(h, line, open=true) %}
 <li class="item">
   {% if h.image_url %}<img class="item__picture" src="{{ h.image_url }}" alt="">{% endif %}
   <div class="item__body"><h3>{{ h.name }}</h3>{% if line %}<p class="quiet">{{ line }}</p>{% elif h.summary %}<p class="quiet">{{ h.summary }}</p>{% endif %}</div>
+  {% if open %}<a class="button button--small" href="{{ base }}/p/{{ h.slug }}" aria-label="Open {{ h.name }}">Open</a>{% endif %}
 </li>
 {% endmacro %}
 {% block main %}
@@ -13,5 +14,5 @@
 {% endif %}
 {% if memberships %}<section><h2>Your memberships</h2><ul class="items">{% for h in memberships %}{{ holding(h, 'Active · ends ' ~ ctx.day(h.ends_at)) }}{% endfor %}</ul></section>{% endif %}
 {% if purchases %}<section><h2>Your purchases</h2><ul class="items">{% for h in purchases %}{{ holding(h, '' if h.permanent else 'Until ' ~ ctx.day(h.ends_at)) }}{% endfor %}</ul></section>{% endif %}
-{% if past %}<details class="past"><summary>Past memberships ({{ past|length }})</summary><ul class="items">{% for h in past %}{{ holding(h, 'Ended ' ~ ctx.day(h.ends_at)) }}{% endfor %}</ul></details>{% endif %}
+{% if past %}<details class="past"><summary>Past memberships ({{ past|length }})</summary><ul class="items">{% for h in past %}{{ holding(h, 'Ended ' ~ ctx.day(h.ends_at), false) }}{% endfor %}</ul></details>{% endif %}
 {% endblock %}

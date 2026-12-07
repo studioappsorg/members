@@ -31,3 +31,9 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .past { margin-top: 2rem; } .past summary { cursor: pointer; font-weight: 600; margin-bottom: .8rem; color: var(--quiet); }
 .foot { max-width: 900px; margin: 0 auto; padding: 1rem 1.2rem 2rem; display: flex; gap: 1.2rem; font-size: .9rem; } .foot a { color: var(--quiet); }
 @media (max-width: 560px) { .item { flex-wrap: wrap; } .item > .button { width: 100%; } }
+.kind { flex: none; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-size: .72rem; font-weight: 700; background: var(--bg); border: 1px solid var(--line); color: var(--quiet); }
+.video { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; overflow: hidden; margin: 1rem 0 1.4rem; } .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.prose { font-size: 1.06rem; line-height: 1.7; } .prose pre { overflow-x: auto; background: var(--surface); padding: 1rem; border-radius: 10px; } .prose blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--accent); color: var(--quiet); } .prose table { border-collapse: collapse; display: block; overflow-x: auto; } .prose td, .prose th { border: 1px solid var(--line); padding: .4rem .7rem; } .prose img { border-radius: 10px; }
+.pages { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem .8rem 2.6rem; margin: 0; } .pages li { padding: .35rem 0; }
+.turn { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; flex-wrap: wrap; }
+.join { margin-top: 2.5rem; text-align: center; }

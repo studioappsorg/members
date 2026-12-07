@@ -23,6 +23,8 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/products', label: 'Products' },
+  { href: '/content', label: 'Content' },
+  { href: '/files', label: 'Files' },
   { href: '/members', label: 'Members' },
   { href: '/settings', label: 'Settings', owners: true },
   { href: '/users', label: 'Users' },

@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
+import os
 import re
 
 from fastapi import APIRouter, Request
@@ -39,6 +40,10 @@ def _index(settings: Settings) -> Response:
     return HTMLResponse(page, headers={"Cache-Control": "no-cache", "Content-Security-Policy": _policy(page, settings)})
 
 
+# Big files go from the browser straight to the business's file storage (storage.py).
+UPLOADS = os.environ.get(
+    "MEMBERS_UPLOAD_HOSTS", "https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com"
+)
 _INLINE = re.compile(r"<script>(.*?)</script>", re.S)
 
 
@@ -49,8 +54,9 @@ def _policy(page: str, settings: Settings) -> str:
         "'sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "'" for m in _INLINE.findall(page)
     )
     return (
-        f"default-src 'self'; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
-        f" connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+        f"default-src 'self'; font-src 'self' data:; script-src 'self' {hashes}; style-src 'self' 'unsafe-inline';"
+        f" img-src 'self' data: blob: https:;"
+        f" connect-src 'self' {UPLOADS}; object-src 'none'; base-uri 'self'; form-action 'self';"
         f" frame-ancestors {settings.frame_ancestors}"
     )
 

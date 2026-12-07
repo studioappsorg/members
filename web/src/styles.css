@@ -963,3 +963,16 @@ kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 5p
   .jump .chip { flex: none; }
 }
 :root[data-theme="dark"] .brand__accent { color: var(--ui-link); }
+
+/* ---- Members ----------------------------------------------------------- */
+.writer { border: 1px solid var(--ui-input-border); border-radius: 9px; background: var(--ui-surface); min-height: 320px; }
+.writer .milkdown {
+  --crepe-color-background: var(--ui-surface); --crepe-color-on-background: var(--ui-text); --crepe-color-surface: var(--ui-surface);
+  --crepe-color-surface-low: var(--ui-surface-hover); --crepe-color-on-surface: var(--ui-text); --crepe-color-on-surface-variant: var(--ui-muted);
+  --crepe-color-outline: var(--ui-muted); --crepe-color-primary: var(--ui-accent-text); --crepe-color-secondary: var(--ui-accent-soft);
+  --crepe-color-on-secondary: var(--ui-text); --crepe-color-hover: var(--ui-surface-hover); --crepe-color-selected: var(--ui-accent-soft);
+  --crepe-color-inline-area: var(--ui-surface-hover); --crepe-font-title: inherit; --crepe-font-default: inherit;
+}
+.writer .milkdown .ProseMirror { padding: 16px 20px 40px 72px; min-height: 300px; }
+.dropzone { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+label.btn { cursor: pointer; }

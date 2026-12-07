@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="narrow card"><h1>{{ title }}</h1>
+{% if within %}<p>Included in {{ within|join(' or ') }}.</p>{% else %}<p>This isn't open to you.</p>{% endif %}
+<p><a class="button" href="{{ base }}/">Go to your library</a></p></div>
+{% endblock %}

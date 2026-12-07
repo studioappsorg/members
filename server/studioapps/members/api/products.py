@@ -45,6 +45,10 @@ class ProductPatch(Strict):
     description: Long | None = None
     image_url: WebAddress | None = None
     status: Literal["draft", "live", "archived"] | None = None
+    max_downloads: Annotated[int, Field(ge=0, le=1000)] | None = None
+    """How many times each file may be downloaded. 0: no limit."""
+    download_days: Annotated[int, Field(ge=0, le=3650)] | None = None
+    """For how long after getting it. 0: no limit."""
 
 
 class PriceIn(Strict):
@@ -147,6 +151,9 @@ def patch_product(product_id: str, body: ProductPatch, conn: Db, who: WriteKey) 
     with transaction(conn):
         before = dict(get_product(conn, product_id))
         changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+        for limit in ("max_downloads", "download_days"):
+            if limit in changes:
+                changes[limit] = changes[limit] or None
         if "slug" in changes and _free_slug(conn, changes["slug"], product_id) != changes["slug"]:
             raise ProblemError(409, "slug-taken", "Another product has that web address")
         if changes:

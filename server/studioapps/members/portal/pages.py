@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sqlite3
 from typing import Annotated
 
 from fastapi import Form
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 
-from .. import access, audit
+from .. import access, audit, content, storage
 from ..accounts import token_hash
 from ..db import now, transaction
 from ..errors import ProblemError
@@ -146,3 +147,138 @@ def save_account(ctx: C, name: Text = "", csrf: Csrf = "") -> Response:
     with transaction(ctx.conn):
         ctx.conn.execute("UPDATE members SET name = ? WHERE id = ?", (" ".join(name.split())[:200], member["id"]))
     return ctx.go("/account")
+
+
+# ---------------------------------------------------------------------------
+# What a product opens
+
+
+@routes.get("/p/{slug}")
+def product(ctx: C, slug: str) -> Response:
+    member = ctx.need()
+    held = next((h for h in access.holdings(ctx.conn, member["id"]) if h["slug"] == slug), None)
+    if held is None or held["state"] != "active":
+        raise ProblemError(
+            404, "not-found", "You don't have that", "It may have ended. Your library shows what's yours."
+        )
+    pid = held["product_id"]
+    collections = []
+    for c in ctx.conn.execute(
+        "SELECT c.* FROM unlocks u JOIN collections c ON c.id = u.target_id"
+        " WHERE u.product_id = ? AND u.kind = 'collection' ORDER BY u.position",
+        (pid,),
+    ).fetchall():
+        items = ctx.conn.execute(
+            "SELECT id, title FROM items WHERE collection_id = ? AND status = 'published' ORDER BY position, id",
+            (c["id"],),
+        ).fetchall()
+        collections.append((c, items))
+    files = content.files_for(
+        ctx.conn, "SELECT target_id FROM unlocks WHERE product_id = ? AND kind = 'file' ORDER BY position", pid
+    )
+    about = ctx.conn.execute("SELECT description FROM products WHERE id = ?", (pid,)).fetchone()["description"]
+    return ctx.page("product.html", held=held, collections=collections, files=files, about=about)
+
+
+def _item(ctx: C, item_id: str) -> tuple[sqlite3.Row, list[sqlite3.Row]]:
+    item = ctx.conn.execute("SELECT * FROM items WHERE id = ? AND status = 'published'", (item_id,)).fetchone()
+    if item is None:
+        raise ProblemError(404, "not-found", "Page not found")
+    siblings = ctx.conn.execute(
+        "SELECT id, title FROM items WHERE collection_id = ? AND status = 'published' ORDER BY position, id",
+        (item["collection_id"],),
+    ).fetchall()
+    return item, siblings
+
+
+@routes.get("/read/{item_id}")
+def read(ctx: C, item_id: str) -> Response:
+    member = ctx.need()
+    item, siblings = _item(ctx, item_id)
+    opens = content.unlocking(ctx.conn, "collection", item["collection_id"])
+    if not access.can_use(ctx.conn, member["id"], opens):
+        if item["preview"]:
+            return ctx.go(f"/preview/{item_id}")
+        return ctx.page("locked.html", 403, title=item["title"], within=content.product_names(ctx.conn, opens))
+    at = next(n for n, s in enumerate(siblings) if s["id"] == item_id)
+    files = content.files_for(ctx.conn, "SELECT file_id FROM item_files WHERE item_id = ?", item_id)
+    return ctx.page(
+        "read.html", item=item, files=files, collection=siblings,
+        before=siblings[at - 1] if at else None, after=siblings[at + 1] if at + 1 < len(siblings) else None,
+    )  # fmt: skip
+
+
+@routes.get("/preview/{item_id}")
+def preview(ctx: C, item_id: str) -> Response:
+    """A page anyone may read, with no files and a way to join."""
+    item, _ = _item(ctx, item_id)
+    if not item["preview"]:
+        return ctx.go(f"/read/{item_id}")
+    return ctx.page(
+        "read.html", item=item, files=[], preview=True, join=_join(ctx, "collection", item["collection_id"])
+    )
+
+
+def _join(ctx: C, kind: str, target_id: str) -> list[sqlite3.Row]:
+    """Products on sale that open something."""
+    return ctx.conn.execute(
+        "SELECT DISTINCT p.* FROM unlocks u JOIN products p ON p.id = u.product_id AND p.status = 'live'"
+        " WHERE u.kind = ? AND u.target_id = ? ORDER BY p.name",
+        (kind, target_id),
+    ).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# Files
+
+
+@routes.get("/download/{file_id}")
+def download(ctx: C, file_id: str, view: bool = False) -> Response:
+    member = ctx.need()
+    version = content.current_version(ctx.conn, file_id)
+    why = content.may_download(ctx.conn, member["id"], file_id) if version is not None else "That file isn't here."
+    if version is None or why:
+        raise ProblemError(403, "no-download", "You can't download that", why)
+    if not ctx.viewer:
+        with transaction(ctx.conn):
+            ctx.conn.execute(
+                "INSERT INTO downloads (member_id, file_id, version_id, at) VALUES (?, ?, ?, ?)",
+                (member["id"], file_id, version["id"], now()),
+            )
+    return RedirectResponse(
+        storage.link(ctx.conn, version, ctx.base, inline=view), 303, headers={"Cache-Control": "no-store"}
+    )
+
+
+@routes.get("/f/{token}")
+def local_file(ctx: C, token: str) -> Response:
+    """A file kept on this server, by a link that works for 15 minutes."""
+    good = storage.check_link(ctx.conn, token)
+    row = ctx.conn.execute("SELECT * FROM file_versions WHERE id = ?", (good[0],)).fetchone() if good else None
+    if good is None or row is None:
+        raise ProblemError(410, "link-ended", "That link has ended", "Open your library and press Download again.")
+    return _send(ctx, row, good[1], "private, no-store")
+
+
+def _send(ctx: C, row: sqlite3.Row, inline: bool, cache: str) -> Response:
+    path = storage.local_path(ctx.where, row["key"])
+    if not path.is_file():
+        raise ProblemError(404, "not-found", "That file isn't here")
+    inline = inline and row["content_type"] in storage.INLINE
+    headers = {"Content-Disposition": storage.disposition(row["filename"], inline), "Cache-Control": cache}
+    if not inline:
+        headers["Content-Security-Policy"] = "sandbox"
+    return FileResponse(path, media_type=row["content_type"], headers=headers)
+
+
+@routes.get("/pic/{file_id}")
+def picture(ctx: C, file_id: str) -> Response:
+    """A picture in a page. Anyone may see these."""
+    row = content.current_version(ctx.conn, file_id)
+    if row is None or not row["public"]:
+        raise ProblemError(404, "not-found", "No such picture")
+    if row["storage"] == "s3":
+        return RedirectResponse(
+            storage.link(ctx.conn, row, ctx.base, True), 302, headers={"Cache-Control": "max-age=600"}
+        )
+    return _send(ctx, row, True, "public, max-age=86400")
