@@ -1,5 +1,7 @@
 # Members: Iteration Plan
 
+> The numbers here (0.1 to 1.0) are build steps. All of them are in the first release, which is numbered 0.1.0.
+
 *Studio Apps · package `studioapps.members` · repo `studioappsorg/members` · getstudioapps.com/members*
 *Version 2 · 7 Dec 2026 (replaces the 2 Dec plan)*
 

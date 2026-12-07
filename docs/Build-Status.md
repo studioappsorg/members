@@ -1,8 +1,8 @@
 # What's been built, and what's been checked
 
-8 December 2026 · version 1.0.0-rc.1
+8 December 2026 · version 0.1.0
 
-Every release in the [plan](Members-iterations.md), 0.1 to 1.0, is built. It's a release candidate because some of the plan's "done when" tests need things that weren't available where it was built.
+Every release in the [plan](Members-iterations.md), 0.1 to 1.0, is built. The first release is numbered 0.1.0, not 1.0, because some of the plan's "done when" tests need things that weren't available where it was built.
 
 ## Checked
 

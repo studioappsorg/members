@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-members"
-version = "1.0.0-rc.1"
+version = "0.1.0"
 description = "Memberships, courses and downloads for small businesses. Part of Studio Apps."
 readme = "README.md"
 license = "MIT"
