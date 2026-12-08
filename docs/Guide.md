@@ -4,7 +4,7 @@
 
 1. **Products > Add a product.** Give it a price, choose what it opens, then make it live.
 2. **Settings > Email.** Members sign in with emailed codes, so nothing works for them until email does. Behind StudioHub, the hub's email is used.
-3. **Settings > Payments.** Connect Stripe.
+3. **Settings > Payments.** Connect Stripe, PayPal or both.
 4. Copy the product's buy link and share it.
 
 The member area is at `/my/` on your Members address.
@@ -29,6 +29,22 @@ What happens to access:
 | Payment plan, last payment | Theirs for good, and Stripe stops charging |
 | Refunded in full, or disputed | Taken away, with anything that came free with it |
 | Refunded in part | No change |
+
+## PayPal
+
+For things paid for once. Subscriptions and payment plans need Stripe.
+
+1. You need a PayPal **Business** account. Sign in with it at developer.paypal.com.
+2. Under **Apps & Credentials**, choose **Sandbox** to try it out. Press **Create App** and copy its Client ID and Secret.
+3. Paste them in **Settings > Payments > PayPal** and press Connect. Members works out whether they're test or live ones.
+4. Buy something, signing in to PayPal with the test buyer under **Sandbox accounts**. Refund it from the member's page.
+5. When it works, do the same with **Live**.
+
+Good to know:
+
+- Someone who isn't signed in gets their link at their PayPal email address.
+- Stripe's promotion codes don't work with PayPal.
+- PayPal sometimes holds a payment, most often one in a currency your account isn't set up for. Members gives access once PayPal lets it through, and says so under What to do next.
 
 ## Cloudflare R2
 

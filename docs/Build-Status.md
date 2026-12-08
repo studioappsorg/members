@@ -16,6 +16,7 @@ Every release in the [plan](Members-iterations.md), 0.1 to 1.0, is built. The fi
 | What | How |
 |---|---|
 | Real Stripe: buying, renewing, refunding | A test key on a server; see Guide.md. Stripe's test clocks show renewals |
+| Real PayPal: buying, refunding | Sandbox keys on a server; see Guide.md |
 | Stripe Connect | A hosted test account |
 | Real R2: a 500 MB upload, its CORS policy | A bucket; Settings > Files > Test |
 | Real email | Settings > Email > Send a test |

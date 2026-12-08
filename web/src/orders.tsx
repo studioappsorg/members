@@ -19,7 +19,7 @@ export function OrderList({ orders, who = false, reload }: { orders: Order[]; wh
         <ul class="plain-list">{shown.map((o) => (
           <li key={o.id}>
             <span><strong>{money(o.amount, o.currency)}</strong> {o.product}{who && <> · <Link href={`/members/${o.member_id}`}>{o.member}</Link></>}
-              {STATUS[o.status] && <span class="badge badge--red">{STATUS[o.status]}</span>}<div class="muted small">{formatDate(o.created_at)}{o.invoice_url && <> · <a href={o.invoice_url} target="_blank" rel="noopener">Tax invoice</a></>}</div></span>
+              {STATUS[o.status] && <span class="badge badge--red">{STATUS[o.status]}</span>}<div class="muted small">{formatDate(o.created_at)}{o.provider === 'paypal' && ' · PayPal'}{o.invoice_url && <> · <a href={o.invoice_url} target="_blank" rel="noopener">Tax invoice</a></>}</div></span>
             {!who && o.can_refund && <Button variant="danger" onClick={() => setRefunding(o)}>Refund</Button>}
           </li>
         ))}</ul>

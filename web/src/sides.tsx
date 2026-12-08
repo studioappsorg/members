@@ -38,7 +38,7 @@ export function useNextSteps(address: string): PanelContent {
 /** What gets a business selling, until it's done (or hidden). */
 const SET_UP: Record<string, { title: string; detail: string; href: string; owners?: boolean }> = {
   product: { title: 'Add your first product', detail: 'Then make it live', href: '/products' },
-  stripe: { title: 'Connect Stripe', detail: 'So people can pay you', href: '/settings?tab=payments', owners: true },
+  stripe: { title: 'Set up payments', detail: 'So people can pay you', href: '/settings?tab=payments', owners: true },
   sale: { title: 'Make your first sale', detail: 'Share a product’s link', href: '/products' },
 };
 
@@ -144,7 +144,7 @@ const HELP: Array<[screen: RegExp, help: Help, alone?: true]> = [
   }],
 
   [/^\/settings\?tab=(portal|certificates)/, { steps: ['Add your logo and colour.', 'Choose what’s on the dashboard.', 'Press Save.'], good: ['This is what your members see.'] }],
-  [/^\/settings\?tab=payments/, { steps: ['In Stripe, copy your secret key.', 'Paste it here and press Connect.', 'Follow the steps that appear.'], good: ['You only do this once.', 'Payments go straight to your own Stripe account.'] }],
+  [/^\/settings\?tab=payments/, { steps: ['Choose Cards or PayPal.', 'Paste in what it asks for.', 'Press Connect.'], good: ['You only do this once.', 'You can have both: people choose how to pay.', 'The money goes straight to you.'] }],
   [/^\/settings\?tab=email/, { steps: ['Fill in the details from your email provider.', 'Press Save.', 'Press Send a test.'], good: ['You only do this once.'] }],
   [/^\/settings\?tab=files/, { good: ['Most people can leave this alone.', 'For lots of big files, Cloudflare R2 is better.'] }],
   [/^\/settings\?tab=reports/, { good: ['Only for reports another app makes for each buyer.'] }],

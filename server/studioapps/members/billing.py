@@ -1,4 +1,4 @@
-"""Payments, through Stripe.
+"""Payments, through Stripe. (Paying once can also be through PayPal: see paypal.py.)
 
 Stripe takes the money: Members sends people to its Checkout and Customer Portal and never sees a
 card. What Stripe then reports (its webhooks) becomes access:
@@ -381,7 +381,9 @@ def hear(at: Place, event: dict[str, Any]) -> None:
             _dispute_won(conn, obj)
 
 
-def _buyer(at: Place, reference: str | None, email: str, name: str, customer: str | None) -> str:
+def _buyer(
+    at: Place, reference: str | None, email: str, name: str, customer: str | None, source: str = "stripe"
+) -> str:
     conn = at.conn
     row = conn.execute("SELECT id FROM members WHERE id = ?", (reference or "",)).fetchone()
     if row is None and customer:
@@ -389,7 +391,7 @@ def _buyer(at: Place, reference: str | None, email: str, name: str, customer: st
     if row is not None:
         member_id = str(row["id"])
     else:
-        member_id, _ = find_or_create(conn, email, name, "stripe")
+        member_id, _ = find_or_create(conn, email, name, source)
     if customer:
         conn.execute("UPDATE members SET stripe_customer = ? WHERE id = ?", (customer, member_id))
     return member_id
@@ -405,7 +407,7 @@ def _welcome(at: Place, member_id: str, product: str, extras: list[str]) -> None
 
 def _order(
     conn: sqlite3.Connection, member_id: str, price: sqlite3.Row, ref: str, amount: int, currency: str,
-    payment: str, subscription_id: str | None = None,
+    payment: str, subscription_id: str | None = None, provider: str = "stripe",
 ) -> str | None:  # fmt: skip
     """Note a payment. None if it's been noted before."""
     if conn.execute("SELECT 1 FROM orders WHERE stripe_ref = ?", (ref,)).fetchone():
@@ -413,7 +415,7 @@ def _order(
     order_id = new_id("order")
     conn.execute(
         "INSERT INTO orders (id, member_id, product_id, price_id, subscription_id, amount, currency, stripe_ref,"
-        " payment_intent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " payment_intent, provider, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             order_id,
             member_id,
@@ -424,6 +426,7 @@ def _order(
             currency.upper(),
             ref,
             payment,
+            provider,
             now(),
         ),
     )
@@ -438,7 +441,8 @@ def sale(conn: sqlite3.Connection, order_id: str) -> dict[str, Any]:
         "person": events.person(conn, o["member_id"]),
         "product": events.product(conn, o["product_id"]),
         "order": {"id": o["id"], "amount": o["amount"] / 100, "currency": o["currency"], "refunded": o["refunded"] / 100,
-                  "paid_at": o["created_at"], "stripe_payment": o["payment_intent"], "ref": o["ref"]},
+                  "paid_at": o["created_at"], "paid_with": o["provider"], "payment": o["payment_intent"],
+                  "stripe_payment": o["payment_intent"] if o["provider"] == "stripe" else "", "ref": o["ref"]},
     }  # fmt: skip
 
 
@@ -460,7 +464,12 @@ def _bought(at: Place, session: dict[str, Any]) -> None:
     )  # fmt: skip
     if order_id is None:
         return
-    ref = str((session.get("metadata") or {}).get("ref", ""))
+    deliver(at, price, order_id, member_id, str((session.get("metadata") or {}).get("ref", "")))
+
+
+def deliver(at: Place, price: sqlite3.Row, order_id: str, member_id: str, ref: str) -> None:
+    """Call inside a transaction. Something's been paid for, once: here it is."""
+    conn = at.conn
     conn.execute("UPDATE orders SET ref = ? WHERE id = ?", (ref, order_id))
     product = conn.execute("SELECT * FROM products WHERE id = ?", (price["product_id"],)).fetchone()
     if product["maker_url"]:
@@ -676,14 +685,24 @@ def note_refund(conn: sqlite3.Connection, order: sqlite3.Row, amount: int, whole
 
 def _disputed(conn: sqlite3.Connection, dispute: dict[str, Any]) -> None:
     order = _order_for(conn, dispute)
-    if order is not None and order["status"] in ("paid", "part_refunded"):
+    if order is not None:
+        open_dispute(conn, order)
+
+
+def open_dispute(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
+    if order["status"] in ("paid", "part_refunded"):
         conn.execute("UPDATE orders SET status = 'disputed' WHERE id = ?", (order["id"],))
         take_back(conn, order, "dispute")
 
 
 def _dispute_won(conn: sqlite3.Connection, dispute: dict[str, Any]) -> None:
     order = _order_for(conn, dispute)
-    if order is None or order["status"] != "disputed":
+    if order is not None:
+        win_dispute(conn, order)
+
+
+def win_dispute(conn: sqlite3.Connection, order: sqlite3.Row) -> None:
+    if order["status"] != "disputed":
         return
     conn.execute("UPDATE orders SET status = 'paid' WHERE id = ?", (order["id"],))
     for grant_id in _order_grants(conn, order):
@@ -699,19 +718,24 @@ def _dispute_won(conn: sqlite3.Connection, dispute: dict[str, Any]) -> None:
 def refund(conn: sqlite3.Connection, order: sqlite3.Row, keep_included: bool) -> None:
     """Staff giving all of a payment back."""
     if order["status"] not in ("paid", "part_refunded") or not order["payment_intent"]:
-        raise ProblemError(409, "no-refund", "That can't be refunded here", "Refund it in Stripe instead.")
+        raise ProblemError(409, "no-refund", "That can't be refunded here", "Refund it in Stripe or PayPal instead.")
     with transaction(conn):
         conn.execute("UPDATE orders SET keep_included = ? WHERE id = ?", (int(keep_included), order["id"]))
-    try:
-        call(
-            stripe_settings(conn),
-            "POST",
-            "/refunds",
-            {"payment_intent": order["payment_intent"]},
-            f"refund-{order['id']}",
-        )
-    except StripeError as exc:
-        raise ProblemError(502, "stripe", "The refund didn't go through", str(exc)) from exc
+    if order["provider"] == "paypal":
+        from . import paypal
+
+        paypal.refund(conn, order)
+    else:
+        try:
+            call(
+                stripe_settings(conn),
+                "POST",
+                "/refunds",
+                {"payment_intent": order["payment_intent"]},
+                f"refund-{order['id']}",
+            )
+        except StripeError as exc:
+            raise ProblemError(502, "stripe", "The refund didn't go through", str(exc)) from exc
     with transaction(conn):
         fresh = conn.execute("SELECT * FROM orders WHERE id = ?", (order["id"],)).fetchone()
         note_refund(conn, fresh, fresh["amount"], True)

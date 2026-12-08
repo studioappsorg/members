@@ -36,7 +36,7 @@ def export(conn: sqlite3.Connection, member_id: str) -> dict[str, Any]:
 
 
 _FORGET = ("member_codes", "member_links", "member_sessions", "grants", "grant_events", "downloads", "step_done", "lesson_seen",
-           "questions", "reminders", "attendance", "dismissals", "certificates", "deliveries")  # fmt: skip
+           "questions", "reminders", "attendance", "dismissals", "certificates", "deliveries", "paypal_sales")  # fmt: skip
 
 
 def erase(conn: sqlite3.Connection, where: Place, member_id: str) -> None:

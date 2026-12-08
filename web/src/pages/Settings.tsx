@@ -10,6 +10,7 @@ import { EmailCard } from './SettingsEmail';
 import { FilesCard } from './SettingsFiles';
 import { CertificateCard } from './SettingsCertificate';
 import { ReportsCard, WebhooksCard } from './SettingsApps';
+import { PayPalCard } from './SettingsPayPal';
 import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
@@ -36,7 +37,7 @@ export function SettingsPage() {
   const tabs: Tab[] = [
     ['business', 'Business', () => <Business />],
     ['portal', 'Member area', () => <Parts label="Member area" parts={[['Look and links', () => <PortalCard part="look" />], ["What's on the dashboard", () => <PortalCard part="dashboard" />], ['Certificates', () => <CertificateCard />]]} />],
-    ['payments', 'Payments', () => <StripeCard />],
+    ['payments', 'Payments', () => <Parts label="Payments" parts={[['Cards (Stripe)', () => <StripeCard />], ['PayPal', () => <PayPalCard />]]} />],
     ...(email ? [['email', 'Email', () => <EmailCard />] satisfies Tab] : []),
     ['files', 'Files', () => <FilesCard />],
     ['reports', 'Reports', () => <ReportsCard />],

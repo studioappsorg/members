@@ -10,7 +10,7 @@ Sell and share memberships, courses and downloads from your own server. Part of
 - **Made to order:** another app makes a report for each buyer and delivers it into their library.
 - **The member area:** one clear page for each member, with no password. They sign in with an emailed code.
 
-Payments go through Stripe, straight to your own account.
+Payments go through Stripe or PayPal, straight to your own account.
 
 ## Install
 

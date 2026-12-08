@@ -33,6 +33,14 @@ def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix
     ).fetchone()
     link = f"/members/{one_member}" if unpaid == 1 else "/dashboard"
     add("renewals", unpaid, "1 membership renewal failed", "{} membership renewals failed", link)
+    checking = conn.execute("SELECT COUNT(*) FROM paypal_sales WHERE status = 'pending'").fetchone()[0]
+    add(
+        "paypal",
+        checking,
+        "1 PayPal payment is on hold. Look in PayPal",
+        "{} PayPal payments are on hold. Look in PayPal",
+        "/dashboard",
+    )
     if owner:
         stuck = conn.execute("SELECT COUNT(*) FROM outgoing WHERE status = 'failed'").fetchone()[0]
         add(

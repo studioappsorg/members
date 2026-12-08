@@ -1,4 +1,4 @@
-"""/api/v1/orders, /dashboard, /settings/stripe and packs."""
+"""/api/v1/orders, /dashboard, /settings/stripe, /settings/paypal and packs."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import access, audit, billing, clock, home
+from .. import access, audit, billing, clock, home, paypal
 from ..db import now, transaction
 from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, Paging, ReadKey, WriteKey, place_of
 from ..errors import ProblemError
@@ -22,7 +22,18 @@ router = APIRouter(tags=["Payments"])
 
 
 def order_view(r: sqlite3.Row) -> dict[str, Any]:
-    keep = ("id", "member_id", "product_id", "amount", "currency", "status", "refunded", "invoice_url", "created_at")
+    keep = (
+        "id",
+        "member_id",
+        "product_id",
+        "amount",
+        "currency",
+        "status",
+        "refunded",
+        "invoice_url",
+        "created_at",
+        "provider",
+    )
     return {
         **{k: r[k] for k in keep}, "product": r["product"], "member": r["member_name"] or r["email"],
         "can_refund": r["status"] in ("paid", "part_refunded") and bool(r["payment_intent"]),
@@ -91,7 +102,7 @@ def dashboard(conn: Db, who: ReadKey) -> dict[str, Any]:
         ],
         "steps": [
             {"key": "product", "done": bool(conn.execute("SELECT 1 FROM products WHERE status = 'live'").fetchone())},
-            {"key": "stripe", "done": billing.ready(conn)},
+            {"key": "stripe", "done": billing.ready(conn) or paypal.ready(conn)},
             {"key": "sale", "done": bool(conn.execute("SELECT 1 FROM orders").fetchone())},
         ],
     }
@@ -200,3 +211,51 @@ def onboard(request: Request, conn: Db, main: MainDb, who: OwnerKey) -> dict[str
     with transaction(conn):
         audit.record(conn, who, "settings", "stripe", "connecting")
     return {"url": url}
+
+
+# ---------------------------------------------------------------------------
+# PayPal (owners)
+
+
+class PayPalIn(Strict):
+    client_id: Annotated[str, Field(min_length=20, max_length=200, pattern=r"^[\w-]+$")]
+    secret: Annotated[str, Field(min_length=20, max_length=200, pattern=r"^[\w-]+$")]
+
+
+def _paypal_hook(request: Request) -> str:
+    from ..portal import home_url
+
+    return f"{home_url(request.app.state.settings, place_of(request))}/paypal/webhook"
+
+
+def paypal_shown(conn: sqlite3.Connection) -> dict[str, Any]:
+    s = paypal.paypal_settings(conn)
+    return {
+        "connected": paypal.ready(conn),
+        "test_mode": not s.live,
+        "client_id": s.client_id,
+        "webhook_set": bool(s.webhook_id),
+        "heard_at": s.heard_at,
+    }
+
+
+@router.get("/settings/paypal", summary="PayPal settings (no secret)")
+def read_paypal(conn: Db, _: OwnerReadKey) -> dict[str, Any]:
+    return paypal_shown(conn)
+
+
+@router.post("/settings/paypal/connect", summary="Connect PayPal with a Client ID and Secret")
+def connect_paypal(body: PayPalIn, request: Request, conn: Db, who: OwnerKey) -> dict[str, Any]:
+    made = paypal.connect_account(body.client_id, body.secret, _paypal_hook(request))
+    with transaction(conn):
+        put_group(conn, "paypal", made)
+        audit.record(conn, who, "settings", "paypal", "connected")
+    return paypal_shown(conn)
+
+
+@router.delete("/settings/paypal", summary="Stop taking PayPal")
+def disconnect_paypal(request: Request, conn: Db, who: OwnerKey) -> dict[str, Any]:
+    with transaction(conn):
+        put_group(conn, "paypal", paypal.PayPalSettings())
+        audit.record(conn, who, "settings", "paypal", "disconnected")
+    return paypal_shown(conn)

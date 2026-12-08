@@ -156,6 +156,7 @@ HEADERS = {
         " frame-src 'self' https://player.vimeo.com https://www.youtube-nocookie.com https://iframe.mediadelivery.net;"
         " object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
         " form-action 'self' https://checkout.stripe.com https://billing.stripe.com"
+        " https://www.paypal.com https://www.sandbox.paypal.com"
     ),
 }
 

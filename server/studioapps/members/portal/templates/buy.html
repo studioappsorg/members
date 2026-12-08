@@ -7,13 +7,20 @@
 <h1>{{ product.name }}</h1>
 {% if product.description %}<div class="prose">{{ markdown(product.description) }}</div>{% elif product.summary %}<p>{{ product.summary }}</p>{% endif %}
 {% if owned %}<p class="good">You already have this. <a href="{{ base }}/p/{{ product.slug }}">Open it</a></p>
-{% elif not prices %}<p class="quiet">This can't be bought just yet.</p>
-{% else %}{% for p, words in prices %}
-<form class="card offer" method="post" action="{{ base }}/buy/{{ product.slug }}">
+{% elif not offers %}<p class="quiet">This can't be bought just yet.</p>
+{% else %}{% if refused %}<p class="problem">That payment didn't go through, and you haven't been charged. Try again, or pay another way.</p>{% endif %}
+{% for p, words, card, with_paypal in offers %}
+<div class="card offer"><strong>{{ words }}</strong>
+{% if card or p.kind == 'free' %}<form class="offer__way" method="post" action="{{ base }}/buy/{{ product.slug }}">
   <input type="hidden" name="price" value="{{ p.id }}">{% if ref %}<input type="hidden" name="ref" value="{{ ref }}">{% endif %}
-  <strong>{{ words }}</strong>
   {% if p.kind == 'free' and not member %}<label>Your email address<input type="email" name="email" required autocomplete="email"></label>{% endif %}
-  <button class="button">{{ 'Get it' if p.kind == 'free' else 'Start' if p.trial_days else 'Buy' }}</button>
-</form>{% endfor %}{% endif %}
+  <button class="button">{{ 'Get it' if p.kind == 'free' else 'Start' if p.trial_days else 'Pay by card' if with_paypal else 'Buy' }}</button>
+</form>{% endif %}
+{% if with_paypal %}<form class="offer__way" method="post" action="{{ base }}/buy/{{ product.slug }}">
+  <input type="hidden" name="price" value="{{ p.id }}"><input type="hidden" name="pay" value="paypal">{% if ref %}<input type="hidden" name="ref" value="{{ ref }}">{% endif %}
+  {% if terms %}<label class="agree"><input type="checkbox" name="agree" value="yes" required> I agree to the {% if look.terms_url %}<a href="{{ look.terms_url }}" target="_blank" rel="noopener">terms</a>{% else %}terms{% endif %}</label>{% endif %}
+  <button class="button{{ ' button--plain' if card }}">Pay with PayPal</button>
+</form>{% endif %}
+</div>{% endfor %}{% endif %}
 </div>
 {% endblock %}

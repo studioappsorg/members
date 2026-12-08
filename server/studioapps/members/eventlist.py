@@ -7,7 +7,7 @@ from typing import Any
 _PERSON = {"email": "sam@example.com", "name": "Sam Lee", "member_id": "mem_01JEXAMPLE0000000000000000"}
 _PRODUCT = {"id": "prd_01JEXAMPLE0000000000000000", "name": "The Circle", "slug": "the-circle", "type": "membership"}
 _ORDER = {"id": "ord_01JEXAMPLE0000000000000000", "amount": 49.0, "currency": "AUD", "refunded": 0.0,
-          "paid_at": "2026-12-07T10:00:00.000Z", "stripe_payment": "pi_123", "ref": ""}  # fmt: skip
+          "paid_at": "2026-12-07T10:00:00.000Z", "paid_with": "stripe", "payment": "pi_123", "stripe_payment": "pi_123", "ref": ""}  # fmt: skip
 _COURSE = {"id": "prg_01JEXAMPLE0000000000000000", "title": "Foundations"}
 
 EVENTS: dict[str, tuple[str, bool, dict[str, Any]]] = {

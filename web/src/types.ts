@@ -140,7 +140,7 @@ export type UnlockKind = 'collection' | 'file' | 'programme' | 'series';
 export interface Unlock { kind: UnlockKind; target_id: string; title: string }
 
 export interface Order {
-  id: string; member_id: string; product_id: string; amount: number; currency: string; status: 'paid' | 'refunded' | 'part_refunded' | 'disputed';
+  id: string; member_id: string; product_id: string; amount: number; currency: string; status: 'paid' | 'refunded' | 'part_refunded' | 'disputed'; provider: 'stripe' | 'paypal';
   refunded: number; invoice_url: string; created_at: string; product: string; member: string; can_refund: boolean;
 }
 export interface DashboardInfo {
@@ -150,6 +150,7 @@ export interface DashboardInfo {
   coming: Array<{ id: string; series_id: string; starts_at: string; title: string }>;
 }
 export interface Included { included_id: string; name: string; days: number | null; months: number | null; from_date: string | null; to_date: string | null }
+export interface PayPalInfo { connected: boolean; test_mode: boolean; client_id: string; webhook_set: boolean; heard_at: string }
 export interface StripeInfo {
   connected: boolean; test_mode: boolean; business: string; webhook_set: boolean; heard_at: string; grace_days: number; ask_terms: boolean;
   webhook_url: string; version: string; events: string[]; hosted?: boolean; can_charge?: boolean;

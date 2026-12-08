@@ -17,7 +17,6 @@ from studioapps.members.config import Settings
 
 from .conftest import account_db, give, outbox, sign_in
 from .test_billing import PretendStripe, held
-from .test_billing import price as price
 from .test_billing import stripe as stripe
 from .test_content import made
 from .test_learning import Course
