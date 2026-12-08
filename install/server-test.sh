@@ -105,7 +105,8 @@ before=$(key_of before)
 [ "$(works "$before")" = 200 ] || bad "an API key made with the members command doesn't work"
 ok "members create-api-key makes a working key"
 members backup >"$WORK/out.log" 2>&1 || { cat "$WORK/out.log"; bad "backup failed"; }
-backup_file=$(find "$DIR/backups" -name 'members-*.tar.gz' | head -n 1)
+# The newest: the machine's own daily backup can run (06:25 UTC) while this does.
+backup_file=$(find "$DIR/backups" -name 'members-*.tar.gz' | sort | tail -n 1)
 [ -n "$backup_file" ] || bad "no backup in $DIR/backups"
 # Listed once: with pipefail, `tar | grep -q` fails when grep stops tar early.
 listing=$(tar -tzf "$backup_file")
