@@ -1,13 +1,14 @@
-/** The signed-in layout: the app bar across the top, the current screen below with a panel each side. */
+/** The signed-in layout: the app bar across the top, the current screen with what to do
+ * next on its left and how to do it on its right. */
 
+import { openDrawer, Workspace } from '@studioapps/ui';
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { loadAccountSettings } from '../accountSettings';
 import { AppBar, HOME } from '../nav';
-import { Workspace } from '../panels';
-import { match, navigate, usePath } from '../router';
+import { match, navigate, useAddress, usePath } from '../router';
 import { useHub, useSession } from '../session';
-import { help, NEEDS } from '../sidebars';
+import { useHelp, useNextSteps } from '../sides';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { NotFound } from './NotFound';
@@ -62,6 +63,10 @@ function AccountScreens() {
     if (rawPath === '/') navigate(HOME, { replace: true });
   }, [rawPath]);
   const path = rawPath === '/' ? HOME : rawPath;
+  const address = useAddress();
+  const left = useNextSteps(address);
+  const right = useHelp(address === '/' ? HOME : address);
+  useEffect(() => openDrawer(null), [address]);
   const [settings] = useLoad(loadAccountSettings);
   if (settings.state === 'loading') return null;
 
@@ -77,9 +82,9 @@ function AccountScreens() {
     }
   }
   return (
-    <div class="shell">
+    <div class="shell shell--app">
       <AppBar />
-      <Workspace left={NEEDS} right={help(path)}>
+      <Workspace left={left} right={right}>
         <main class="content" key={path}><div class="content__page">{page ?? <NotFound />}</div></main>
       </Workspace>
     </div>

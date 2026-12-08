@@ -54,16 +54,16 @@ def test_restore_older_backup_is_brought_up_to_date(client: TestClient, settings
     """A backup made before later migrations restores, then gets them applied."""
     import sqlite3
 
-    from studioapps.members.db import _migrations, _statements
+    from studioapps.members.db import ACCOUNT, migrations, statements
 
     csrf = {"X-CSRF-Token": login(client)}
     client.post("/api/v1/products", json={"name": "Ann"}, headers=csrf)
     archive = client.get("/api/v1/backup").content
-    version, name, script = _migrations()[0]
+    version, name, script = migrations(ACCOUNT)[0]
     old = settings.data_dir / "old.db"
     db = sqlite3.connect(old)
     db.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT)")
-    for statement in _statements(script):
+    for statement in statements(script):
         db.execute(statement)
     db.execute("INSERT INTO schema_migrations VALUES (?, ?, '')", (version, name))
     db.execute(

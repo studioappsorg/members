@@ -1,24 +1,31 @@
 /** Courses: modules, lessons and their steps. */
 
+import { Pages } from '@studioapps/ui';
 import { useRef, useState } from 'preact/hooks';
 import { api, type FileInfo, type LessonInfo, type Programme, type Series, type Step, type StepKind } from '../api';
+import { ask, askFor } from '../box';
 import { useDirty, useTitle } from '../hooks';
 import { moved, Order } from '../lists';
 import { MarkdownField, settled } from '../markdown';
-import { Link, navigate } from '../router';
+import { Link, navigate, rowLink } from '../router';
 import { Tabs } from '../tabs';
 import { Button, Checkbox, CopyText, count, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export function Courses() {
   const [result] = useLoad(() => api<{ data: Programme[] }>('/programmes'));
-  const add = async () => { const title = prompt('What is the course called?'); if (title) navigate(`/content/courses/${(await api<Programme>('/programmes', 'POST', { title })).id}`); };
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    const title = await askFor({ title: 'Add a course', label: 'What it’s called', yes: 'Add' });
+    if (title) api<Programme>('/programmes', 'POST', { title }).then((c) => navigate(`/content/courses/${c.id}`)).catch((e) => setError(describe(e)));
+  };
   return (
     <>
       <div class="toolbar"><Button variant="primary" onClick={() => void add()}>Add a course</Button></div>
+      {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>{() => result.state === 'ready' && (result.data.data.length === 0 ? <EmptyState title="No courses yet"><p>A course has modules, and modules have lessons.</p></EmptyState> : (
-        <table class="table"><thead><tr><th>Course</th><th>Lessons</th></tr></thead><tbody>{result.data.data.map((c) => (
-          <tr key={c.id}><td><Link href={`/content/courses/${c.id}`} class="row-link"><strong>{c.title}</strong></Link>{!c.published && <span class="badge badge--grey">Draft</span>}</td><td>{c.modules.reduce((n, m) => n + m.lessons.length, 0)}</td></tr>
-        ))}</tbody></table>
+        <Pages items={result.data.data} row={42}>{(shown) => <table class="table"><thead><tr><th>Course</th><th>Lessons</th></tr></thead><tbody>{shown.map((c) => (
+          <tr key={c.id} {...rowLink(`/content/courses/${c.id}`)}><td><Link href={`/content/courses/${c.id}`} class="row-link"><strong>{c.title}</strong></Link>{!c.published && <span class="badge badge--grey">Draft</span>}</td><td>{c.modules.reduce((n, m) => n + m.lessons.length, 0)}</td></tr>
+        ))}</tbody></table>}</Pages>
       ))}</Loading>
     </>
   );
@@ -30,16 +37,18 @@ export function CoursePage({ id }: { id: string }) {
   const [result, reload] = useLoad(() => api<Programme>(`/programmes/${id}`), [id]);
   const [error, setError] = useState<string | null>(null);
   const act: Act = (work) => { setError(null); work.then(reload).catch((e) => setError(describe(e))); };
-  return <Loading result={result}>{() => result.state === 'ready' && <>{error && <Notice tone="error">{error}</Notice>}<Body c={result.data} act={act} reload={reload} /></>}</Loading>;
+  return <Loading result={result}>{() => result.state === 'ready' && <Body c={result.data} error={error} act={act} reload={reload} />}</Loading>;
 }
 
-function Body({ c, act, reload }: { c: Programme; act: Act; reload: () => void }) {
+function Body({ c, error, act, reload }: { c: Programme; error: string | null; act: Act; reload: () => void }) {
   useTitle(c.title);
-  const addModule = () => { const title = prompt('What is the module called?'); if (title) act(api(`/programmes/${c.id}/modules`, 'POST', { title })); };
+  const addModule = async () => { const title = await askFor({ title: 'Add a module', label: 'What it’s called', yes: 'Add' }); if (title) act(api(`/programmes/${c.id}/modules`, 'POST', { title })); };
+  const remove = async () => { if (await ask(`Delete ${c.title}?`, 'Delete it', 'Everyone’s progress in it goes too.')) act(api(`/programmes/${c.id}`, 'DELETE').then(() => navigate('/content?tab=courses'))); };
   return (
     <>
       <p class="crumbs"><Link href="/content?tab=courses">← Courses</Link></p>
-      <PageHeader title={c.title} actions={<Button variant="primary" onClick={addModule}>Add a module</Button>} />
+      <PageHeader title={c.title} actions={<Button variant="primary" onClick={() => void addModule()}>Add a module</Button>} />
+      {error && <Notice tone="error">{error}</Notice>}
       <Tabs label={c.title} tabs={[
         ['lessons', 'Lessons', () => <>
           {c.modules.length === 0 && <EmptyState title="No modules yet"><p>Add a module, then lessons in it.</p></EmptyState>}
@@ -47,21 +56,22 @@ function Body({ c, act, reload }: { c: Programme; act: Act; reload: () => void }
         </>],
         ['about', 'About', () => <Settings key={c.id} c={c} onSaved={reload} />],
         ['progress', 'Progress', () => <Progress id={c.id} />],
-        ['delete', 'Delete', () => <section class="card form-card"><p class="muted">Deleting a course also deletes everyone's progress in it.</p><div><Button variant="danger" onClick={() => { if (confirm(`Delete ${c.title} and everyone's progress in it?`)) void api(`/programmes/${c.id}`, 'DELETE').then(() => navigate('/content?tab=courses')); }}>Delete this course</Button></div></section>],
+        ['delete', 'Delete', () => <section class="card form-card"><p class="muted">Deleting a course also deletes everyone's progress in it.</p><div><Button variant="danger" onClick={() => void remove()}>Delete this course</Button></div></section>],
       ]} />
     </>
   );
 }
 
 function Module({ c, m, n, act }: { c: Programme; m: Programme['modules'][number]; n: number; act: Act }) {
-  const add = async () => { const title = prompt('What is the lesson called?'); if (title) navigate(`/content/lessons/${(await api<LessonInfo>(`/modules/${m.id}/lessons`, 'POST', { title })).id}`); };
-  const rename = () => { const title = prompt('What is the module called?', m.title); if (title) act(api(`/modules/${m.id}`, 'PUT', { title })); };
+  const add = async () => { const title = await askFor({ title: 'Add a lesson', label: 'What it’s called', yes: 'Add' }); if (title) act(api<LessonInfo>(`/modules/${m.id}/lessons`, 'POST', { title }).then((l) => navigate(`/content/lessons/${l.id}`))); };
+  const remove = async () => { if (await ask(`Delete ${m.title}?`, 'Delete it', m.lessons.length ? 'Its lessons go too.' : undefined)) act(api(`/modules/${m.id}`, 'DELETE')); };
+  const rename = async () => { const title = await askFor({ title: 'Rename', label: 'What it’s called', yes: 'Rename', value: m.title }); if (title) act(api(`/modules/${m.id}`, 'PUT', { title })); };
   return (
     <section class="card">
       <div class="card__titlebar"><h2 class="card__title">{m.title}</h2><span class="row-actions">
         <Order n={n} of={c.modules.length} name={m.title} move={(by) => act(api(`/programmes/${c.id}/order`, 'PUT', { ids: moved(c.modules, n, by).map((x) => x.id) }))} />
-        <Button onClick={rename}>Rename</Button>
-        <Button variant="danger" onClick={() => confirm(`Delete ${m.title} and its lessons?`) && act(api(`/modules/${m.id}`, 'DELETE'))}>Delete</Button>
+        <Button onClick={() => void rename()}>Rename</Button>
+        <Button variant="danger" onClick={() => void remove()}>Delete</Button>
       </span></div>
       <ul class="plain-list">{m.lessons.map((l, i) => (
         <li key={l.id}><span><Link href={`/content/lessons/${l.id}`}>{l.title}</Link>{l.steps === 0 && <span class="badge badge--amber">Empty</span>}{!l.required && <span class="badge badge--grey">Optional</span>}{l.preview && <span class="badge badge--blue">Free preview</span>}</span>
@@ -103,9 +113,9 @@ function Progress({ id }: { id: string }) {
   if (result.state !== 'ready') return <Loading result={result}>{() => null}</Loading>;
   if (result.data.data.length === 0) return <EmptyState title="No one yet"><p>Members who can open this course show here.</p></EmptyState>;
   return (
-    <section class="card"><h2 class="card__title">{count(result.data.data.length, 'member')}</h2><ul class="plain-list">{result.data.data.map((s) => (
+    <section class="card"><h2 class="card__title">{count(result.data.data.length, 'member')}</h2><Pages items={result.data.data} row={38} head={30}>{(shown) => <ul class="plain-list">{shown.map((s) => (
       <li key={s.id}><Link href={`/members/${s.id}`}>{s.name}</Link><span class="muted small">{s.complete ? 'Finished' : `${s.done} of ${s.of} · ${s.at}`}</span></li>
-    ))}</ul></section>
+    ))}</ul>}</Pages></section>
   );
 }
 
@@ -128,27 +138,45 @@ function LessonBody({ lesson, files, series, portal, reload }: { lesson: LessonI
   const save = (patch: Partial<typeof v>) => { const next = { ...v, ...patch }; setV(next); act(api(`/lessons/${lesson.id}`, 'PUT', next)); };
   const back = `/content/courses/${lesson.programme_id}`;
   const blank: Step = { id: '', kind: 'read', title: '', body: '', url: '', file_id: null, series_id: null };
+  const rename = async () => { const title = await askFor({ title: 'Rename', label: 'What it’s called', yes: 'Rename', value: v.title }); if (title) save({ title }); };
+  const remove = async () => { if (await ask(`Delete ${lesson.title}?`, 'Delete it')) { setError(null); api(`/lessons/${lesson.id}`, 'DELETE').then(() => navigate(back)).catch((e) => setError(describe(e))); } };
+  const removeStep = async (s: Step) => { if (await ask('Delete this step?', 'Delete it')) act(api(`/steps/${s.id}`, 'DELETE')); };
+  const saved = () => { setEditing(null); reload(); };
+  // One at a time: while a step's being written, the others are out of the way.
+  const writing = editing === 'new' ? blank : lesson.steps.find((s) => s.id === editing);
+  const steps = () => writing ? (
+    <StepForm key={editing} step={writing} files={files} series={series} onCancel={() => setEditing(null)}
+              onSave={(body) => (writing.id ? api(`/steps/${writing.id}`, 'PUT', body) : api(`/lessons/${lesson.id}/steps`, 'POST', body)).then(saved)} />
+  ) : (
+    <>
+      <div class="toolbar"><Button variant="primary" onClick={() => setEditing('new')}>Add a step</Button></div>
+      {lesson.steps.length === 0 ? <EmptyState title="No steps yet"><p>Members see this lesson once it has one.</p></EmptyState> : (
+        <section class="card"><Pages items={lesson.steps} row={58} head={30}>{(shown) => <ul class="plain-list">{shown.map((s) => {
+          const n = lesson.steps.indexOf(s);
+          return (
+            <li key={s.id}><span class="step-words"><strong>{n + 1}. {s.title || KINDS.find(([k]) => k === s.kind)![1]}</strong> <span class="muted small one-line">{s.kind === 'read' ? s.body.slice(0, 120) : s.url || files.find((f) => f.id === s.file_id)?.title || series.find((x) => x.id === s.series_id)?.title}</span></span>
+              <span class="row-actions"><Order n={n} of={lesson.steps.length} name={`step ${n + 1}`} move={(by) => act(api(`/lessons/${lesson.id}/order`, 'PUT', { ids: moved(lesson.steps, n, by).map((x) => x.id) }))} />
+                <Button onClick={() => setEditing(s.id)}>Edit</Button><Button variant="danger" onClick={() => void removeStep(s)}>Delete</Button></span></li>
+          );
+        })}</ul>}</Pages></section>
+      )}
+    </>
+  );
   return (
     <>
       <p class="crumbs"><Link href={back}>← Back to the course</Link></p>
       <PageHeader title={lesson.title} actions={<>
-        <Button onClick={() => { const title = prompt('What is the lesson called?', v.title); if (title) save({ title }); }}>Rename</Button>
-        <Button variant="danger" onClick={() => { if (confirm(`Delete ${lesson.title}?`)) void api(`/lessons/${lesson.id}`, 'DELETE').then(() => navigate(back)); }}>Delete</Button></>} />
+        <Button variant="danger" onClick={() => void remove()}>Delete</Button>
+        <Button onClick={() => void rename()}>Rename</Button></>} />
       {error && <Notice tone="error">{error}</Notice>}
-      <section class="card form-card">
-        <Checkbox label="Needed to finish the course" checked={v.required} onChecked={(required) => save({ required })} />
-        <Checkbox label="Free preview" checked={v.preview} onChecked={(preview) => save({ preview })} hint="Anyone can see its videos and words without signing in." />
-        {v.preview && <p class="small">Share it: <CopyText text={`${portal}/try/${lesson.id}`} /></p>}
-      </section>
-      <h2 class="card__title">Steps</h2>
-      {lesson.steps.length === 0 && editing !== 'new' && <p class="muted">Members see this lesson once it has a step.</p>}
-      {lesson.steps.map((s, n) => editing === s.id ? <StepForm key={s.id} step={s} files={files} series={series} onCancel={() => setEditing(null)} onSave={(body) => api(`/steps/${s.id}`, 'PUT', body).then(() => { setEditing(null); reload(); })} /> : (
-        <section class="card" key={s.id}><div class="card__titlebar"><span><strong>{s.title || KINDS.find(([k]) => k === s.kind)![1]}</strong> <span class="muted small">{s.kind === 'read' ? `${s.body.slice(0, 80)}${s.body.length > 80 ? '…' : ''}` : s.url || files.find((f) => f.id === s.file_id)?.title || series.find((x) => x.id === s.series_id)?.title}</span></span>
-          <span class="row-actions"><Order n={n} of={lesson.steps.length} name={`step ${n + 1}`} move={(by) => act(api(`/lessons/${lesson.id}/order`, 'PUT', { ids: moved(lesson.steps, n, by).map((x) => x.id) }))} />
-            <Button onClick={() => setEditing(s.id)}>Edit</Button><Button variant="danger" onClick={() => confirm('Delete this step?') && act(api(`/steps/${s.id}`, 'DELETE'))}>Delete</Button></span></div></section>
-      ))}
-      {editing === 'new' ? <StepForm step={blank} files={files} series={series} onCancel={() => setEditing(null)} onSave={(body) => api(`/lessons/${lesson.id}/steps`, 'POST', body).then(() => { setEditing(null); reload(); })} />
-        : <div style={{ marginTop: '16px' }}><Button variant="primary" onClick={() => setEditing('new')}>Add a step</Button></div>}
+      <Tabs label={lesson.title} tabs={[
+        ['steps', 'Steps', steps],
+        ['settings', 'Settings', () => <section class="card form-card">
+          <Checkbox label="Needed to finish the course" checked={v.required} onChecked={(required) => save({ required })} />
+          <Checkbox label="Free preview" checked={v.preview} onChecked={(preview) => save({ preview })} hint="Anyone can see its videos and words without signing in." />
+          {v.preview && <p class="small">Share it: <CopyText text={`${portal}/try/${lesson.id}`} /></p>}
+        </section>],
+      ]} />
     </>
   );
 }

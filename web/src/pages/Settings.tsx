@@ -1,8 +1,10 @@
 /** The account's settings (owners). A tab for each part. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { loadAccountSettings } from '../accountSettings';
-import { api, type AccountSettings, type ApiKey, type GeneralSettings } from '../api';
+import { api, type AccountSettings, type ApiKey, type GeneralSettings, type SmtpSettings } from '../api';
+import { ask, FormBox } from '../box';
 import { useTitle } from '../hooks';
 import { EmailCard } from './SettingsEmail';
 import { FilesCard } from './SettingsFiles';
@@ -11,9 +13,9 @@ import { ReportsCard, WebhooksCard } from './SettingsApps';
 import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
-import { useSession } from '../session';
+import { useHub, useIsOwner, useSession } from '../session';
 import { Tabs, type Tab } from '../tabs';
-import { Button, Checkbox, CopyText, Field, formatDate, FromHub, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, CopyText, describe, EmptyState, Field, formatDate, FromHub, Loading, Notice, PageHeader, Parts, Select, useLoad, useSubmit } from '../ui';
 
 const WEEKDAYS: Array<[string, string]> = [
   ['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday'],
@@ -23,25 +25,28 @@ const DATE_FORMATS: Array<[string, string]> = [
   ['', "As each person's browser does"], ['dmy', '31/12/2026'], ['mdy', '12/31/2026'], ['ymd', '2026-12-31'],
 ];
 
-const TABS: Tab[] = [
-  ['business', 'Business', () => <Business />],
-  ['portal', 'Member area', () => <PortalCard />],
-  ['certificates', 'Certificates', () => <CertificateCard />],
-  ['payments', 'Payments', () => <StripeCard />],
-  ['email', 'Email', () => <EmailCard />],
-  ['files', 'Files', () => <FilesCard />],
-  ['reports', 'Reports', () => <ReportsCard />],
-  ['webhooks', 'Webhooks', () => <WebhooksCard />],
-  ['keys', 'API keys', () => <ApiKeys />],
-  ['backups', 'Backups', () => <BackupCard />],
-];
-
 export function SettingsPage() {
   useTitle('Settings');
+  const hub = useHub();
+  const owner = useIsOwner();
+  const [smtp] = useLoad(() => (hub && owner ? api<SmtpSettings>('/settings/smtp') : Promise.resolve(null)));
+  if (!owner) return <EmptyState title="Only for owners"><p>Ask an owner if something here needs changing.</p></EmptyState>;
+  // Behind StudioHub email is set up there, unless there's a mail server here already.
+  const email = !hub || (smtp.state === 'ready' && smtp.data !== null && (!smtp.data.hub.through_hub || Boolean(smtp.data.host)));
+  const tabs: Tab[] = [
+    ['business', 'Business', () => <Business />],
+    ['portal', 'Member area', () => <Parts label="Member area" parts={[['Look and links', () => <PortalCard part="look" />], ["What's on the dashboard", () => <PortalCard part="dashboard" />], ['Certificates', () => <CertificateCard />]]} />],
+    ['payments', 'Payments', () => <StripeCard />],
+    ...(email ? [['email', 'Email', () => <EmailCard />] satisfies Tab] : []),
+    ['files', 'Files', () => <FilesCard />],
+    ['reports', 'Reports', () => <ReportsCard />],
+    ['webhooks', 'Webhooks and keys', () => <Parts label="Webhooks and keys" parts={[['Webhooks', () => <WebhooksCard />], ['API keys', () => <ApiKeys />]]} />],
+    ['backups', 'Backups', () => <BackupCard />],
+  ];
   return (
     <>
       <PageHeader title="Settings" />
-      <Tabs label="Settings" tabs={TABS} />
+      <Tabs label="Settings" tabs={tabs} was={{ business: '', certificates: 'portal', keys: 'webhooks' }} />
     </>
   );
 }
@@ -56,11 +61,11 @@ function Business() {
     return { settings, zones: zones.data };
   });
   return <Loading result={result}>{() => result.state === 'ready' && (
-    <>
+    <div class="settings">
       <div class="columns"><AccountName locked={result.data.settings.locked} />
       <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} /></div>
       <GeneralForm initial={result.data.settings.general} zones={result.data.zones} locked={result.data.settings.locked} />
-    </>
+    </div>
   )}</Loading>;
 }
 
@@ -169,52 +174,52 @@ function GeneralForm({ initial, zones, locked }: { initial: GeneralSettings; zon
 
 function ApiKeys() {
   const [result, reload] = useLoad(() => api<{ data: ApiKey[] }>('/api-keys'));
-  const [name, setName] = useState('');
-  const [write, setWrite] = useState(true);
+  const [adding, setAdding] = useState(false);
   const [made, setMade] = useState<string | null>(null);
-  const { busy, error, onSubmit } = useSubmit(async () => {
-    const key = await api<{ token: string }>('/api-keys', 'POST', { name, scopes: write ? ['read', 'write'] : ['read'] });
-    setMade(key.token);
-    setName('');
-    reload();
-  });
-  const rotate = async (id: string) => {
-    if (!confirm('Make a new key in its place? The old one stops working now, so update whatever uses it.')) return;
-    const key = await api<{ token: string }>(`/api-keys/${id}/rotate`, 'POST');
-    setMade(key.token);
-    reload();
+  const [error, setError] = useState<string | null>(null);
+  const act = (work: Promise<unknown>) => { setError(null); work.then(reload).catch((e) => setError(describe(e))); };
+  const rotate = async (k: ApiKey) => {
+    if (await ask(`Replace ${k.name}?`, 'Replace it', 'The old key stops working now, so update whatever uses it.')) act(api<{ token: string }>(`/api-keys/${k.id}/rotate`, 'POST').then((key) => setMade(key.token)));
   };
-  const revoke = async (id: string) => {
-    if (!confirm('Revoke this key? Anything using it stops working.')) return;
-    await api(`/api-keys/${id}`, 'DELETE');
-    reload();
+  const revoke = async (k: ApiKey) => {
+    if (await ask(`Revoke ${k.name}?`, 'Revoke it', 'Anything using it stops working.')) act(api(`/api-keys/${k.id}`, 'DELETE'));
   };
   return (
     <section class="card form-card">
-      <h2>API keys</h2>
+      <div class="card__titlebar"><h2>API keys</h2><Button variant="primary" onClick={() => setAdding(true)}>Make a key</Button></div>
       <p class="muted small">For scripts, your website and other apps. Each key works on this account only.</p>
       {made && <Notice tone="success">Copy this key now, it won't be shown again: <CopyText text={made} /></Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>{() => result.state === 'ready' && (
         result.data.data.length === 0 ? <p class="muted">No keys yet.</p> : (
-          <ul class="plain-list">
-            {result.data.data.map((k) => (
+          <Pages items={result.data.data} row={46} head={20}>{(shown) => <ul class="plain-list">
+            {shown.map((k) => (
               <li key={k.id}>
                 <span><strong>{k.name}</strong> <code>{k.prefix}…</code> <span class="muted small">{k.scopes.join(', ')} · used {formatDate(k.last_used_at)}</span></span>
                 <span class="row-actions">
-                  <Button onClick={() => void rotate(k.id)}>Replace</Button>
-                  <Button variant="danger" onClick={() => void revoke(k.id)}>Revoke</Button>
+                  <Button onClick={() => void rotate(k)}>Replace</Button>
+                  <Button variant="danger" onClick={() => void revoke(k)}>Revoke</Button>
                 </span>
               </li>
             ))}
-          </ul>
+          </ul>}</Pages>
         )
       )}</Loading>
-      <form class="toolbar" onSubmit={onSubmit}>
-        {error && <Notice tone="error">{error}</Notice>}
-        <Field label="New key name" value={name} onValue={setName} required placeholder="e.g. Website" />
-        <Checkbox label="Can make changes" checked={write} onChecked={setWrite} />
-        <Button type="submit" busy={busy}>Make key</Button>
-      </form>
+      {adding && <NewKey onClose={() => setAdding(false)} onMade={(token) => { setAdding(false); setMade(token); reload(); }} />}
     </section>
+  );
+}
+
+function NewKey({ onMade, onClose }: { onMade: (token: string) => void; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [write, setWrite] = useState(true);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    onMade((await api<{ token: string }>('/api-keys', 'POST', { name, scopes: write ? ['read', 'write'] : ['read'] })).token);
+  });
+  return (
+    <FormBox title="Make a key" action="Make key" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <Field label="What it's for" value={name} onValue={setName} required placeholder="e.g. Website" />
+      <Checkbox label="Can make changes" checked={write} onChecked={setWrite} />
+    </FormBox>
   );
 }

@@ -255,3 +255,22 @@ def test_email_goes_out_through_smtp(client: TestClient, settings: Settings, mem
     assert fake_smtp.sent[0]["From"] == "Acme <hi@acme.example>" and fake_smtp.sent[0]["To"] == "sam@example.com"
     mailout.run(settings)
     assert len(fake_smtp.sent) == 1
+
+
+def test_members_a_page_at_a_time(client: TestClient, auth: dict[str, str], member: Any) -> None:
+    made = [member(f"m{n}@example.com")["id"] for n in range(5)]
+    one = client.get("/api/v1/members?limit=2&offset=2", headers=auth).json()
+    assert [m["id"] for m in one["data"]] == [made[2], made[1]] and one["total"] == 5
+    found = client.get("/api/v1/members?limit=2&offset=0&q=m4@", headers=auth).json()
+    assert [m["id"] for m in found["data"]] == [made[4]] and found["total"] == 1
+    assert "total" not in client.get("/api/v1/members?limit=2", headers=auth).json()
+    assert client.get("/api/v1/members?offset=-1", headers=auth).status_code == 422
+
+
+def test_whats_next(client: TestClient, auth: dict[str, str]) -> None:
+    made = client.post("/api/v1/series", headers=auth, json={"title": "Evening class", "starts": "2099-01-01T19:00"})
+    assert made.status_code == 201, made.text
+    client.post("/api/v1/series", headers=auth, json={"title": "Long gone", "starts": "2020-01-01T19:00"})
+    shown = client.get("/api/v1/dashboard", headers=auth).json()
+    assert [(c["title"], c["series_id"]) for c in shown["coming"]] == [("Evening class", made.json()["id"])]
+    assert shown["attention"] == []

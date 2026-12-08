@@ -3,7 +3,7 @@
 import { useState } from 'preact/hooks';
 import { api, type SmtpSettings } from '../api';
 import { useSession } from '../session';
-import { Button, Field, FromHub, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
+import { Button, describe, Field, FromHub, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
 
 export function EmailCard() {
   const [result, reload] = useLoad(() => api<SmtpSettings>('/settings/smtp'));
@@ -26,8 +26,12 @@ function EmailForm({ initial, onSaved }: { initial: SmtpSettings; onSaved: () =>
     onSaved();
   });
   const test = async () => {
-    const r = await api<{ ok: boolean; message: string }>('/settings/smtp/test', 'POST', { to: session.user.email });
-    setMessage({ tone: r.ok ? 'success' : 'error', text: r.message });
+    try {
+      const r = await api<{ ok: boolean; message: string }>('/settings/smtp/test', 'POST', { to: session.user.email });
+      setMessage({ tone: r.ok ? 'success' : 'error', text: r.message });
+    } catch (e) {
+      setMessage({ tone: 'error', text: describe(e) });
+    }
   };
   return (
     <form class="card form-card" onSubmit={save.onSubmit}>

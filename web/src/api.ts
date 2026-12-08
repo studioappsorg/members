@@ -33,6 +33,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Hears about it whenever something has been changed here. */
+export const changes = new EventTarget();
+
 let csrfToken: string | null = null;
 let onSignedOut: (() => void) | null = null;
 
@@ -60,6 +63,7 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
     credentials: 'same-origin',
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (method !== 'GET' && response.ok) changes.dispatchEvent(new Event('change'));
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {

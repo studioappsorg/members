@@ -17,6 +17,10 @@ export async function loadAccountSettings(): Promise<void> {
   current = await api<AccountSettings>('/settings').catch(() => DEFAULTS);
 }
 
+export function currency(): string {
+  return current.general.currency;
+}
+
 export function roleName(role: Role): string {
   return current.role_names[role];
 }

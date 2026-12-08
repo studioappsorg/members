@@ -66,7 +66,7 @@ pat@example.com,Pat Jones,The Circle,2027-06-30
 
 ## Certificates
 
-Set the look in **Settings > Certificates**, then switch them on for each course. A member gets one when every lesson that isn't optional is done. Anyone can check it from the code on it. Names in Latin, Greek and Cyrillic letters print; Chinese, Japanese, Korean and Arabic don't yet.
+Set the look in **Settings > Member area > Certificates**, then switch them on for each course. A member gets one when every lesson that isn't optional is done. Anyone can check it from the code on it. Names in Latin, Greek and Cyrillic letters print; Chinese, Japanese, Korean and Arabic don't yet.
 
 ## Who can do what
 

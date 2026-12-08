@@ -131,15 +131,21 @@ def create_app(config: Settings | None = None) -> FastAPI:
             return RedirectResponse(config.base_path)
 
     if config.hub:
-        from .hub import GatewayOnly, HubKeys, HubScope, studio_router
+        from studioapps.hub import GatewayOnly
+
+        from .errors import problems
+        from .hub import HubScope, hub_keys, studio_router
 
         # The hub's own calls, on the internal network, at /_studio/ (not under the base path).
-        app.include_router(studio_router(config, HubKeys(config.hub_url)))
+        app.include_router(studio_router(config, hub_keys(config)))
 
     app.include_router(web.router, prefix=prefix)  # last: it answers every other GET with the web app
     if config.hub:
         # Outermost first: only the gateway may say who someone is, then each request is for
         # the account and person it names.
         app.add_middleware(HubScope, settings=config)
-        app.add_middleware(GatewayOnly, settings=config)
+        health = f"{prefix}/api/v1/health"  # Docker's check, from inside
+        app.add_middleware(
+            GatewayOnly, name="Members", gateway_ips=config.gateway_ips, problems=problems, open_paths=[health]
+        )
     return app

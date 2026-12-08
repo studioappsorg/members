@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.3.0 (9 December 2026)
+
+- **What to do next**, on the left, is now real: questions to answer, failed renewals, anything that couldn't be sent, setting up, and the next live sessions. It was sample content. Getting started has moved there from the dashboard.
+- **How to**, on the right, has steps for each tab.
+- **Boxes** for adding and changing things, and for checking before something's deleted. They replace the browser's own pop-ups. Moving a live session has a date and time to choose, refunds and switching off access say everything that will happen in one place, and a collection's name and line are changed together.
+- **Pages:** long lists show as many as fit the window, with back and next. Members are found and paged by the server, so a long list stays quick.
+- **Settings** has fewer tabs: Certificates is part of Member area, and API keys are beside Webhooks. Behind StudioHub, Email and Users aren't shown when the hub looks after them. Old addresses still work.
+- A lesson has tabs, Steps and Settings. A live session's dates are Coming up and Past.
+- New prices start in your own currency.
+- The look, panels, tabs and boxes come from `@studioapps/ui` 0.4.0, and the database, error and StudioHub code from studioapps-common 0.4.0, in place of Members' own copies.
+- **API:** `GET /members` takes `offset`, and then gives `total`; `GET /dashboard` gives `attention` and `coming`.
+
+## 0.2.0
 
 - **Side panels**, as in Ledger and StudioHub: Needs attention on the left, Help on the right. What's in them is sample content for now.
 - **An app, not a web site:** the window no longer scrolls on a computer. Settings, products, members, courses, live sessions and pages are tabs, each with its own address, and only long lists and long text scroll.

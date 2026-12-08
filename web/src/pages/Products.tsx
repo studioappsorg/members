@@ -1,14 +1,17 @@
 /** What's for sale or given: the list, and one product with its prices. */
 
+import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
+import { currency } from '../accountSettings';
 import { api, type Price, type PriceKind, type Product, type ProductType } from '../api';
+import { ask, FormBox } from '../box';
 import { Pack } from '../packs';
 import { Opens } from '../opens';
 import { useTitle } from '../hooks';
 import { describePrice } from '../prices';
-import { Link, navigate } from '../router';
+import { Link, navigate, rowLink } from '../router';
 import { Tabs } from '../tabs';
-import { Button, Checkbox, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Button, CopyText, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 export const TYPES: Array<[ProductType, string]> = [
   ['digital', 'Digital product (files to keep)'], ['membership', 'Membership (ongoing access)'], ['bundle', 'Content bundle (pages or lessons)'],
@@ -27,28 +30,32 @@ export function Products() {
   const [result] = useLoad(() => api<{ data: Product[] }>(`/products?archived=${archived}`), [archived]);
   return (
     <>
-      <PageHeader title="Products" intro="What people can buy or be given." actions={<Button variant="primary" onClick={() => setAdding(true)}>Add a product</Button>} />
-      {adding && <NewProduct onCancel={() => setAdding(false)} />}
+      <PageHeader title="Products" intro="What people can buy or be given." actions={<>
+        <Button onClick={() => setArchived(!archived)}>{archived ? 'Hide archived' : 'Show archived'}</Button>
+        <Button variant="primary" onClick={() => setAdding(true)}>Add a product</Button>
+      </>} />
       <Loading result={result}>{() => result.state === 'ready' && (result.data.data.length === 0 ? (
-        !adding && <EmptyState title="No products yet"><p>Add a book, a course or a membership.</p></EmptyState>
+        <EmptyState title="No products yet"><p>Add a book, a course or a membership.</p></EmptyState>
       ) : (
-        <table class="table">
-          <thead><tr><th>Product</th><th>Members</th><th>Prices</th></tr></thead>
-          <tbody>{result.data.data.map((p) => (
-            <tr key={p.id}>
-              <td><Link href={`/products/${p.id}`} class="row-link"><strong>{p.name}</strong></Link> <StatusBadge status={p.status} /></td>
-              <td>{(p.members ?? 0).toLocaleString()}</td>
-              <td class="muted small">{p.prices.filter((x) => x.active).map(describePrice).join(' · ') || 'None yet'}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <Pages items={result.data.data} row={44}>{(shown) => (
+          <table class="table">
+            <thead><tr><th>Product</th><th>Members</th><th>Prices</th></tr></thead>
+            <tbody>{shown.map((p) => (
+              <tr key={p.id} {...rowLink(`/products/${p.id}`)}>
+                <td><Link href={`/products/${p.id}`} class="row-link"><strong>{p.name}</strong></Link> <StatusBadge status={p.status} /></td>
+                <td>{(p.members ?? 0).toLocaleString()}</td>
+                <td class="muted small">{p.prices.filter((x) => x.active).map(describePrice).join(' · ') || 'None yet'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}</Pages>
       ))}</Loading>
-      <p style={{ marginTop: '14px' }}><Checkbox label="Show archived products" checked={archived} onChecked={setArchived} /></p>
+      {adding && <NewProduct onClose={() => setAdding(false)} />}
     </>
   );
 }
 
-function NewProduct({ onCancel }: { onCancel: () => void }) {
+function NewProduct({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [type, setType] = useState<ProductType>('digital');
   const { busy, error, onSubmit } = useSubmit(async () => {
@@ -56,15 +63,10 @@ function NewProduct({ onCancel }: { onCancel: () => void }) {
     navigate(`/products/${made.id}`);
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>New product</h2>
-      {error && <Notice tone="error">{error}</Notice>}
-      <div class="form-grid">
-        <Field label="Name" value={name} onValue={setName} required />
-        <Select label="What it is" value={type} onValue={(v) => setType(v as ProductType)} options={TYPES} />
-      </div>
-      <div class="actions"><Button type="submit" variant="primary" busy={busy}>Add</Button><Button onClick={onCancel}>Cancel</Button></div>
-    </form>
+    <FormBox title="Add a product" intro="You can change all of it later." action="Add" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <Field label="Name" value={name} onValue={setName} required />
+      <Select label="What it is" value={type} onValue={(v) => setType(v as ProductType)} options={TYPES} />
+    </FormBox>
   );
 }
 
@@ -132,21 +134,23 @@ const KINDS: Array<[PriceKind, string]> = [['one_off', 'One payment'], ['recurri
 
 function Prices({ product, reload }: { product: Product; reload: () => void }) {
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const stop = async (p: Price) => {
-    if (!confirm('Stop selling at this price? People who already pay it keep their access.')) return;
-    await api(`/prices/${p.id}`, 'DELETE');
-    reload();
+    if (!(await ask(`Stop selling at ${describePrice(p)}?`, 'Stop selling', 'People who already pay it keep their access.'))) return;
+    setError(null);
+    api(`/prices/${p.id}`, 'DELETE').then(reload).catch((e) => setError(describe(e)));
   };
   const prices = product.prices.filter((p) => p.active);
   return (
     <section class="card form-card">
-      <h2>Prices</h2>
-      {prices.length === 0 && !adding && <p class="muted">No prices yet. You can still give it to members yourself.</p>}
+      <div class="card__titlebar"><h2>Prices</h2><Button variant="primary" onClick={() => setAdding(true)}>Add a price</Button></div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {prices.length === 0 && <p class="muted">No prices yet. You can still give it to members yourself.</p>}
       {prices.length > 0 && <ul class="plain-list">{prices.map((p) => (
         <li key={p.id}><span><strong>{describePrice(p)}</strong>{p.label && <> <span class="muted small">{p.label}</span></>}<PriceExtras product={product} price={p} /></span>
           <Button variant="danger" onClick={() => void stop(p)}>Stop</Button></li>
       ))}</ul>}
-      {adding ? <NewPrice productId={product.id} onDone={() => { setAdding(false); reload(); }} /> : <div><Button onClick={() => setAdding(true)}>Add a price</Button></div>}
+      {adding && <NewPrice productId={product.id} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />}
     </section>
   );
 }
@@ -158,10 +162,10 @@ function PriceExtras({ product, price }: { product: Product; price: Price }) {
   return <div class="small"><CopyText text={`${portal.data.url}/buy/${product.slug}${product.prices.filter((p) => p.active).length > 1 ? `?price=${price.id}` : ''}`} /></div>;
 }
 
-function NewPrice({ productId, onDone }: { productId: string; onDone: () => void }) {
+function NewPrice({ productId, onDone, onClose }: { productId: string; onDone: () => void; onClose: () => void }) {
   const [kind, setKind] = useState<PriceKind>('one_off');
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState('AUD');
+  const [code, setCurrency] = useState(currency());
   const [interval, setInterval] = useState('month');
   const [days, setDays] = useState('');
   const [trial, setTrial] = useState('');
@@ -169,7 +173,7 @@ function NewPrice({ productId, onDone }: { productId: string; onDone: () => void
   const [label, setLabel] = useState('');
   const { busy, error, onSubmit } = useSubmit(async () => {
     await api(`/products/${productId}/prices`, 'POST', {
-      kind, label, currency, amount: kind === 'free' ? 0 : Math.round(Number(amount) * (currency.toUpperCase() === 'JPY' ? 1 : 100)),
+      kind, label, currency: code, amount: kind === 'free' ? 0 : Math.round(Number(amount) * (code.toUpperCase() === 'JPY' ? 1 : 100)),
       ...(kind === 'recurring' || kind === 'plan' ? { interval } : {}),
       ...(kind === 'recurring' && trial ? { trial_days: Number(trial) } : {}),
       ...(kind === 'plan' ? { payments: Number(payments) } : {}),
@@ -178,20 +182,17 @@ function NewPrice({ productId, onDone }: { productId: string; onDone: () => void
     onDone();
   });
   return (
-    <form class="inset" onSubmit={onSubmit}>
-      {error && <Notice tone="error">{error}</Notice>}
+    <FormBox title="Add a price" action="Add price" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
       <div class="form-grid">
         <Select label="How it's paid" value={kind} onValue={(v) => setKind(v as PriceKind)} options={KINDS} />
-        {kind !== 'free' && <Field label={kind === 'plan' ? 'Each payment' : 'Amount'} value={amount} onValue={setAmount} required placeholder="49.00" />}
-        {kind !== 'free' && <Field label="Currency" value={currency} onValue={setCurrency} required />}
+        {kind !== 'free' && <Field label={kind === 'plan' ? 'Each payment' : 'Amount'} type="number" min={0} step="any" value={amount} onValue={setAmount} required placeholder="49.00" />}
+        {kind !== 'free' && <Field label="Currency" value={code} onValue={setCurrency} required />}
         {(kind === 'recurring' || kind === 'plan') && <Select label="Paid" value={interval} onValue={setInterval} options={[['month', 'Each month'], ['year', 'Each year']]} />}
-        {kind === 'recurring' && <Field label="Free trial, in days" type="number" value={trial} onValue={setTrial} placeholder="None" />}
-        {kind === 'plan' && <Field label="Number of payments" type="number" value={payments} onValue={setPayments} required />}
-        {(kind === 'free' || kind === 'one_off') && <Field label="Access lasts, in days" type="number" value={days} onValue={setDays} placeholder="For good" />}
+        {kind === 'recurring' && <Field label="Free trial, in days" type="number" min={0} value={trial} onValue={setTrial} placeholder="None" />}
+        {kind === 'plan' && <Field label="Number of payments" type="number" min={2} value={payments} onValue={setPayments} required />}
+        {(kind === 'free' || kind === 'one_off') && <Field label="Access lasts, in days" type="number" min={1} value={days} onValue={setDays} placeholder="For good" />}
         <Field label="Note (only you see it)" value={label} onValue={setLabel} />
       </div>
-      <div class="actions"><Button type="submit" variant="primary" busy={busy}>Add price</Button><Button onClick={onDone}>Cancel</Button></div>
-    </form>
+    </FormBox>
   );
 }
-
