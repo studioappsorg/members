@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (9 December 2026)
+
+- **PayPal**, beside Stripe or instead of it, for things paid for once: Settings > Payments > PayPal. People choose how to pay, get access straight away, and can be refunded from Members. Subscriptions and payment plans are still by card.
+- If someone pays with PayPal and closes the page before coming back, they still get what they bought.
+- **Webhooks:** orders say `paid_with` (`stripe` or `paypal`) and `payment`. `stripe_payment` stays, and is empty for PayPal.
+
 ## 0.3.0 (9 December 2026)
 
 - **What to do next**, on the left, is now real: questions to answer, failed renewals, anything that couldn't be sent, setting up, and the next live sessions. It was sample content. Getting started has moved there from the dashboard.

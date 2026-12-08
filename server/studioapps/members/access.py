@@ -155,7 +155,8 @@ def holdings(conn: sqlite3.Connection, member_id: str, moment: str | None = None
     """One entry per product, the best right winning: permanent over dated, active over ended."""
     at = moment or now()
     rows = conn.execute(
-        "SELECT g.*, p.name, p.slug, p.type, p.summary, p.image_url FROM grants g"
+        "SELECT g.*, p.name, p.slug, p.type, p.summary, p.image_url, o.provider FROM grants g"
+        " LEFT JOIN orders o ON o.id = g.order_id"
         " JOIN products p ON p.id = g.product_id"
         " WHERE g.member_id = ? AND g.removed_at IS NULL ORDER BY g.id DESC",
         (member_id,),
@@ -173,7 +174,7 @@ def holdings(conn: sqlite3.Connection, member_id: str, moment: str | None = None
             state = "active"
         entry = {
             "product_id": r["product_id"], "name": r["name"], "slug": r["slug"], "type": r["type"],
-            "summary": r["summary"], "image_url": r["image_url"], "state": state, "source": r["source"],
+            "summary": r["summary"], "image_url": r["image_url"], "state": state, "source": "paypal" if r["provider"] == "paypal" else r["source"],
             "starts_at": r["starts_at"], "ends_at": r["ends_at"], "permanent": r["ends_at"] is None,
             "grant_id": r["id"], "parent_id": r["parent_id"], "note": r["note"], "order_id": r["order_id"],
         }  # fmt: skip

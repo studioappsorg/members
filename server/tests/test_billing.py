@@ -103,21 +103,6 @@ def stripe(client: TestClient, auth: dict[str, str], monkeypatch: Any) -> Iterat
     yield pretend
 
 
-@pytest.fixture
-def price(client: TestClient, auth: dict[str, str], product: Any) -> Any:
-    def make(
-        name: str = "Handbook", kind: str = "one_off", amount: int = 4900, type: str = "digital", **extra: Any
-    ) -> Any:
-        p = product(name, type=type)
-        r = client.post(
-            f"/api/v1/products/{p['id']}/prices", json={"kind": kind, "amount": amount, **extra}, headers=auth
-        )
-        assert r.status_code == 201, r.text
-        return r.json() | {"slug": p["slug"], "product": p}
-
-    return make
-
-
 def held(client: TestClient, auth: dict[str, str], email: str = "sam@example.com") -> dict[str, dict[str, Any]]:
     found = client.get(f"/api/v1/members?q={email}", headers=auth).json()["data"]
     detail = client.get(f"/api/v1/members/{found[0]['id']}", headers=auth).json()

@@ -12,10 +12,10 @@ export function StripeCard() {
 function Card({ s, reload }: { s: StripeInfo; reload: () => void }) {
   return (
     <section class="card form-card">
-      <h2>Payments</h2>
+      <h2>Cards</h2>
       {s.connected ? (
         <p>Connected to Stripe{s.business && <> as <strong>{s.business}</strong></>}. {s.test_mode && <span class="badge badge--amber">Test mode</span>}</p>
-      ) : <p class="muted">Connect Stripe to sell things. Payments go straight to your own Stripe account.</p>}
+      ) : <p class="muted">Connect Stripe to take cards. Payments go straight to your own Stripe account.</p>}
       {s.connected && (s.webhook_set ? (
         <p class="muted small">{s.heard_at ? `Stripe last reported something ${formatDate(s.heard_at)}.` : "Stripe hasn't reported anything yet. It will with your first sale."}</p>
       ) : <Webhook s={s} reload={reload} />)}
@@ -73,7 +73,7 @@ function Options({ s }: { s: StripeInfo }) {
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       <Field label="Days of grace after a failed payment" type="number" value={grace} onValue={(v) => { setGrace(v); setSaved(false); }} />
-      <Checkbox label="Buyers must agree to your terms" checked={terms} onChecked={(v) => { setTerms(v); setSaved(false); }} hint="Add your terms page in Stripe first, under Settings > Public details." />
+      <Checkbox label="Buyers must agree to your terms" checked={terms} onChecked={(v) => { setTerms(v); setSaved(false); }} hint="Add your terms page in Stripe first, under Settings > Public details. For PayPal, add it under Member area." />
       <div><Button type="submit" busy={busy}>Save</Button></div>
     </form>
   );

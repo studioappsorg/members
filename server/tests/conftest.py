@@ -153,3 +153,18 @@ def fake_smtp() -> Any:
     FakeSMTP.sent = []
     with mock.patch("smtplib.SMTP", FakeSMTP):
         yield FakeSMTP
+
+
+@pytest.fixture
+def price(client: TestClient, auth: dict[str, str], product: Any) -> Any:
+    def make(
+        name: str = "Handbook", kind: str = "one_off", amount: int = 4900, type: str = "digital", **extra: Any
+    ) -> Any:
+        p = product(name, type=type)
+        r = client.post(
+            f"/api/v1/products/{p['id']}/prices", json={"kind": kind, "amount": amount, **extra}, headers=auth
+        )
+        assert r.status_code == 201, r.text
+        return r.json() | {"slug": p["slug"], "product": p}
+
+    return make
