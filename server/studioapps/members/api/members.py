@@ -6,7 +6,7 @@ import secrets
 import sqlite3
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import EmailStr, Field
 
 from .. import access, audit
@@ -102,8 +102,16 @@ def detail(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
 
 
 @router.get("", summary="Members")
-def list_members(conn: Db, _: ReadKey, page: Paging, q: str = "", product: str = "") -> dict[str, Any]:
-    where, params = ["m.deleted_at IS NULL"], {"now": now(), "after": page.after or "", "limit": page.limit + 1}
+def list_members(
+    conn: Db,
+    _: ReadKey,
+    page: Paging,
+    q: str = "",
+    product: str = "",
+    offset: Annotated[int | None, Query(ge=0, description="Skip this many, in place of a cursor; adds `total`")] = None,
+) -> dict[str, Any]:
+    where = ["m.deleted_at IS NULL"]
+    params: dict[str, Any] = {"now": now(), "after": page.after or "", "limit": page.limit + 1, "offset": offset or 0}
     if q.strip():
         where.append("(m.email LIKE :q ESCAPE '\\' OR m.name LIKE :q ESCAPE '\\')")
         safe = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -113,16 +121,19 @@ def list_members(conn: Db, _: ReadKey, page: Paging, q: str = "", product: str =
             f"EXISTS (SELECT 1 FROM grants g WHERE g.member_id = m.id AND g.product_id = :p AND {access.LIVE})"
         )
         params["p"] = product
-    if page.after:
+    if page.after and offset is None:
         where.append("m.id < :after")  # newest first
     rows = conn.execute(
-        f"SELECT m.* FROM members m WHERE {' AND '.join(where)} ORDER BY m.id DESC LIMIT :limit", params
+        f"SELECT m.* FROM members m WHERE {' AND '.join(where)} ORDER BY m.id DESC LIMIT :limit OFFSET :offset", params
     ).fetchall()
     data = []
     for r in rows:
         names = [h["name"] for h in access.holdings(conn, r["id"]) if h["state"] == "active"]
         data.append({**view(r), "products": names})
-    return page.result(data)
+    if offset is None:
+        return page.result(data)
+    total = conn.execute(f"SELECT COUNT(*) FROM members m WHERE {' AND '.join(where)}", params).fetchone()[0]
+    return {**page.result(data), "total": total}
 
 
 @router.post("", status_code=201, summary="Add a member")

@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { formatDateTime } from './accountSettings';
-import { api, ApiError } from './api';
+import { ApiError } from './api';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -39,54 +39,6 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): [Loade
   return [result, reload];
 }
 
-/** A list endpoint read a page at a time, with "Show more". `path` has no limit or cursor. */
-export function usePaged<T>(path: string, pageSize = 50): {
-  items: T[]; state: 'loading' | 'ready' | 'error'; error: string | null;
-  hasMore: boolean; loadingMore: boolean; more: () => void; reload: () => void;
-} {
-  const [items, setItems] = useState<T[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [error, setError] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [version, setVersion] = useState(0);
-  const url = (after: string | null) =>
-    `${path}${path.includes('?') ? '&' : '?'}limit=${pageSize}${after ? `&cursor=${encodeURIComponent(after)}` : ''}`;
-
-  useEffect(() => {
-    let current = true;
-    setState('loading');
-    api<{ data: T[]; next_cursor: string | null }>(url(null))
-      .then((page) => {
-        if (!current) return;
-        setItems(page.data);
-        setCursor(page.next_cursor);
-        setState('ready');
-      })
-      .catch((e: unknown) => {
-        if (!current) return;
-        setError(describe(e));
-        setState('error');
-      });
-    return () => {
-      current = false;
-    };
-  }, [path, version]);
-
-  const more = () => {
-    if (!cursor || loadingMore) return;
-    setLoadingMore(true);
-    api<{ data: T[]; next_cursor: string | null }>(url(cursor))
-      .then((page) => {
-        setItems((prev) => [...prev, ...page.data]);
-        setCursor(page.next_cursor);
-      })
-      .catch((e: unknown) => setError(describe(e)))
-      .finally(() => setLoadingMore(false));
-  };
-  return { items, state, error, hasMore: Boolean(cursor), loadingMore, more, reload: () => setVersion((v) => v + 1) };
-}
-
 /** A problem found before asking the server, worded for the person. */
 export class UserError extends Error {}
 
@@ -118,6 +70,21 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
   );
 }
 
+/** A tab's parts, one at a time. Each stays as it was left while its tab is open. */
+export function Parts({ label, parts }: { label: string; parts: Array<[name: string, body: () => ComponentChildren]> }) {
+  const [at, setAt] = useState(0);
+  const opened = useRef(new Set([0]));
+  opened.current.add(at);
+  return (
+    <>
+      <div class="segmented parts" role="group" aria-label={label}>
+        {parts.map(([name], i) => <button key={name} type="button" class={i === at ? 'is-active' : ''} aria-pressed={i === at} onClick={() => setAt(i)}>{name}</button>)}
+      </div>
+      {parts.map(([name, body], i) => opened.current.has(i) && <div key={name} hidden={i !== at}>{body()}</div>)}
+    </>
+  );
+}
+
 export function EmptyState({ title, children }: { title: string; children?: ComponentChildren }) {
   return (
     <div class="empty">
@@ -138,6 +105,14 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 
 // ---------------------------------------------------------------------------
 // Forms
 
+let fields = 0;
+/** Not made from the label: a box can have a field with the same label as one on the page behind
+ * it. (Nor useId: the boxes ask() shows are drawn separately, where it counts from the start again.) */
+function useFieldId(id?: string): string {
+  const [made] = useState(() => `field-${++fields}`);
+  return id ?? made;
+}
+
 interface FieldProps {
   label: string;
   value: string;
@@ -148,10 +123,13 @@ interface FieldProps {
   required?: boolean;
   autoComplete?: string;
   placeholder?: string;
+  min?: number;
+  max?: number;
+  step?: 'any';
 }
 
 export function Field({ label, hint, value, onValue, id, type = 'text', ...input }: FieldProps) {
-  const fieldId = id ?? `field-${label.toLowerCase().replace(/\W+/g, '-')}`;
+  const fieldId = useFieldId(id);
   return (
     <label class="field" for={fieldId}>
       <span>{label}</span>
@@ -189,7 +167,7 @@ export function TextArea({ label, hint, value, onValue, id, rows = 3, required, 
   label: string; value: string; onValue: (value: string) => void;
   hint?: string; id?: string; rows?: number; required?: boolean; placeholder?: string;
 }) {
-  const fieldId = id ?? `field-${label.toLowerCase().replace(/\W+/g, '-')}`;
+  const fieldId = useFieldId(id);
   return (
     <label class="field" for={fieldId}>
       <span>{label}</span>
@@ -204,7 +182,7 @@ export function Select({ label, hint, value, onValue, id, options }: {
   label: string; value: string; onValue: (value: string) => void;
   options: Array<[value: string, label: string]>; hint?: string; id?: string;
 }) {
-  const fieldId = id ?? `field-${label.toLowerCase().replace(/\W+/g, '-')}`;
+  const fieldId = useFieldId(id);
   return (
     <label class="field" for={fieldId}>
       <span>{label}</span>

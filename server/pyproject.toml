@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-members"
-version = "0.2.1"
+version = "0.3.0"
 description = "Memberships, courses and downloads for small businesses. Part of Studio Apps."
 readme = "README.md"
 license = "MIT"
@@ -18,8 +18,8 @@ dependencies = [
   "markdown-it-py>=3.0",
   "tzdata",
   "cryptography>=42",  # checks StudioHub's signed calls (EdDSA)
-  # Shared settings sections and StudioHub's mail sender. From the tag's archive, so no git is needed.
-  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
+  # What every Studio app shares (database, errors, StudioHub, settings, mail). From the tag's archive, so no git is needed.
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.4.0.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]

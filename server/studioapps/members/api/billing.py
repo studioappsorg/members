@@ -9,8 +9,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import access, audit, billing, clock
-from ..db import transaction
+from .. import access, audit, billing, clock, home
+from ..db import now, transaction
 from ..deps import Db, MainDb, OwnerKey, OwnerReadKey, Paging, ReadKey, WriteKey, place_of
 from ..errors import ProblemError
 from ..schemas import Strict
@@ -61,7 +61,7 @@ def month_start(conn: sqlite3.Connection) -> str:
 
 
 @router.get("/dashboard", summary="How things are going")
-def dashboard(conn: Db, _: ReadKey) -> dict[str, Any]:
+def dashboard(conn: Db, who: ReadKey) -> dict[str, Any]:
     start = month_start(conn)
     revenue = [
         dict(r)
@@ -80,6 +80,15 @@ def dashboard(conn: Db, _: ReadKey) -> dict[str, Any]:
         ).fetchone()[0],
         "problems": conn.execute("SELECT COUNT(*) FROM subscriptions WHERE status = 'problem'").fetchone()[0],
         "orders": [order_view(r) for r in recent],
+        "attention": home.attention(conn, who.id, who.is_owner, ""),
+        "coming": [
+            dict(r)
+            for r in conn.execute(
+                "SELECT o.id, o.series_id, o.starts_at, s.title FROM occurrences o JOIN series s ON s.id = o.series_id"
+                " WHERE o.cancelled = 0 AND o.ends_at > ? ORDER BY o.starts_at LIMIT 3",
+                (now(),),
+            )
+        ],
         "steps": [
             {"key": "product", "done": bool(conn.execute("SELECT 1 FROM products WHERE status = 'live'").fetchone())},
             {"key": "stripe", "done": billing.ready(conn)},

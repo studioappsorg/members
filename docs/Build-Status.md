@@ -23,7 +23,6 @@ Every release in the [plan](Members-iterations.md), 0.1 to 1.0, is built. The fi
 ## Different from the plan
 
 - **Certificates** go by required lessons only. The dashboard design also allowed requiring answers to lesson questions, but those turned out to be questions members ask, not ones they answer.
-- **Moving a live session** asks for the new time as text.
 - **0.13** tells other apps what happens (webhooks, and StudioHub events and actions). What those apps then do is for the automations review.
 
 ## Decided (8 December)

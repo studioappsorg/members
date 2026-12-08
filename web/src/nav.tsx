@@ -6,10 +6,10 @@
  * Sign out, so none of those are here.
  */
 
+import { PanelButtons } from '@studioapps/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { roleName } from './accountSettings';
 import { api, type Session } from './api';
-import { PanelButtons } from './panels';
 import { Link, navigate, usePath } from './router';
 import { useHub, useIsOwner, useSession } from './session';
 import { useTheme } from './theme';
@@ -18,9 +18,11 @@ export interface NavItem {
   href: string;
   label: string;
   owners?: boolean;
+  /** Behind StudioHub, the hub's. */
+  alone?: boolean;
 }
 
-/** Sections, in order. Features add theirs (see sections.ts). */
+/** Sections, in order. */
 export const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/products', label: 'Products' },
@@ -28,7 +30,7 @@ export const NAV: NavItem[] = [
   { href: '/files', label: 'Files' },
   { href: '/members', label: 'Members' },
   { href: '/settings', label: 'Settings', owners: true },
-  { href: '/users', label: 'Users' },
+  { href: '/users', label: 'Users', alone: true },
 ];
 
 export const HOME = '/dashboard';
@@ -53,7 +55,7 @@ export function AppBar() {
     <header class="app-bar">
       <Brand link />
       <nav aria-label="Main" class="app-bar__nav">
-        {NAV.filter((item) => owner || !item.owners).map((item) => (
+        {NAV.filter((item) => (owner || !item.owners) && !(hub && item.alone)).map((item) => (
           <Link key={item.href} href={item.href} class={`app-bar__link${current(item.href) ? ' is-active' : ''}`}
                 aria-current={current(item.href) ? 'page' : undefined}>
             {item.label}

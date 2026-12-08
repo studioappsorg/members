@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import __version__, tenancy
 from .config import Settings
-from .db import _migrations, connect, migrate_account
+from .db import ACCOUNT, connect, migrate_account, migrations
 
 ACCOUNT_FORMAT = "members-account"
 INSTALL_FORMAT = "members-install"
@@ -126,7 +126,7 @@ def account_archive(settings: Settings, account_id: str, folder: Path) -> Path:
 def restore_account(settings: Settings, account_id: str, archive: Path, live: sqlite3.Connection) -> Path:
     """Replace one account's data with a backup of it. Returns where the data it replaced
     was saved. `live` is an open connection to the account's database."""
-    latest = max(m[0] for m in _migrations())
+    latest = max(m[0] for m in migrations(ACCOUNT))
     with tempfile.TemporaryDirectory() as work:
         stage = Path(work)
         info = _extract(archive, stage)

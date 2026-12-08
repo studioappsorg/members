@@ -67,6 +67,13 @@ export function useQuery(): URLSearchParams {
   return new URLSearchParams(search);
 }
 
+/** Where the app is now: the path, and the tab that's open. */
+export function useAddress(): string {
+  const path = usePath();
+  const tab = useQuery().get('tab');
+  return tab ? `${path}?tab=${tab}` : path;
+}
+
 /** `match('/products/:id', '/products/prd_1')` → `{ id: 'prd_1' }`; null when it doesn't match. */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const want = pattern.split('/').filter(Boolean);
@@ -78,6 +85,11 @@ export function match(pattern: string, path: string): Record<string, string> | n
     else if (part !== got[i]) return null;
   }
   return params;
+}
+
+/** For a table row: clicking anywhere on it opens what its link does. */
+export function rowLink(to: string) {
+  return { class: 'is-link', onClick: (event: MouseEvent) => { if (!(event.target as Element).closest('a, button, input, label')) navigate(to); } };
 }
 
 interface LinkProps {

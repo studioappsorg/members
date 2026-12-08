@@ -146,6 +146,8 @@ export interface Order {
 export interface DashboardInfo {
   revenue: Array<{ currency: string; amount: number }>; members: number; new_members: number; problems: number; orders: Order[];
   steps: Array<{ key: string; done: boolean }>;
+  attention: Array<{ key: string; text: string; count: number; link: string; level: 'normal' | 'urgent' }>;
+  coming: Array<{ id: string; series_id: string; starts_at: string; title: string }>;
 }
 export interface Included { included_id: string; name: string; days: number | null; months: number | null; from_date: string | null; to_date: string | null }
 export interface StripeInfo {

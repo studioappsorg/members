@@ -18,7 +18,7 @@ from studioapps.members import hub, tenancy
 from studioapps.members.app import create_app
 from studioapps.members.auth import create_key, parse_scopes
 from studioapps.members.config import Settings
-from studioapps.members.db import _migrations, _statements, connect, migrate, now, transaction
+from studioapps.members.db import connect, migrate, migrations, now, statements, transaction
 
 from .hubkit import API, CSRF, HUB_USERS, IDS, main_db, person, provision, signed, token, visitor
 from .hubkit import _fresh as _fresh
@@ -388,8 +388,8 @@ def test_older_installs_keep_their_logins(tmp_path: Path) -> None:
         conn.execute(
             "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
         )
-        version, name, script = _migrations("studioapps.members.migrations_main")[0]
-        for statement in _statements(script):
+        version, name, script = migrations("studioapps.members.migrations_main")[0]
+        for statement in statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, ?)", (version, name, now()))
         conn.execute("INSERT INTO users (id, email, password_hash, created_at) VALUES ('usr_1', 'a@b.c', 'x', 'now')")

@@ -18,16 +18,21 @@ def attention(conn: sqlite3.Connection, user_id: str | None, owner: bool, prefix
 
     asked = conn.execute("SELECT COUNT(*) FROM questions WHERE answered = 0").fetchone()[0]
     add("questions", asked, "1 question from a lesson", "{} questions from lessons", "/content?tab=questions")
-    wanted = conn.execute("SELECT COUNT(*) FROM deliveries WHERE asked_at < ?", (access.utc_in(days=-1),)).fetchone()[0]
+    wanted, one_member = conn.execute(
+        "SELECT COUNT(*), MIN(member_id) FROM deliveries WHERE asked_at < ?", (access.utc_in(days=-1),)
+    ).fetchone()
     add(
         "copies",
         wanted,
         "1 member is waiting for a new copy of a report",
         "{} members are waiting for new copies",
-        "/members",
+        f"/members/{one_member}?tab=reports" if wanted == 1 else "/members",
     )
-    unpaid = conn.execute("SELECT COUNT(*) FROM subscriptions WHERE status = 'problem'").fetchone()[0]
-    add("renewals", unpaid, "1 membership renewal failed", "{} membership renewals failed", "/dashboard")
+    unpaid, one_member = conn.execute(
+        "SELECT COUNT(*), MIN(member_id) FROM subscriptions WHERE status = 'problem'"
+    ).fetchone()
+    link = f"/members/{one_member}" if unpaid == 1 else "/dashboard"
+    add("renewals", unpaid, "1 membership renewal failed", "{} membership renewals failed", link)
     if owner:
         stuck = conn.execute("SELECT COUNT(*) FROM outgoing WHERE status = 'failed'").fetchone()[0]
         add(
