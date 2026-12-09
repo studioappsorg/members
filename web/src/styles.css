@@ -798,3 +798,10 @@ tr.is-link:hover td { background: var(--ui-surface-hover); }
   .tabform__top .field { flex-basis: 100%; }
   .ui-modal__foot { flex-wrap: wrap; }
 }
+
+/* A record opened from a list, in a box over it (recordbox.tsx). */
+.ui-modal.box-record { width: min(1080px, 96vw); height: min(860px, 92dvh); }
+.ui-modal.box-record[open] { display: flex; flex-direction: column; }
+.box-record .ui-modal__body { padding-top: 4px; }
+.box-record .crumbs { display: none; }
+.box-record__actions { justify-content: flex-start; margin-bottom: 14px; }
