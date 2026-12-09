@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- **Records open in a popup over their list**, so closing one leaves you where you were. Their
+  addresses still work.
+
 ## 0.4.0 (9 December 2026)
 
 - **PayPal**, beside Stripe or instead of it, for things paid for once: Settings > Payments > PayPal. People choose how to pay, get access straight away, and can be refunded from Members. Subscriptions and payment plans are still by card.

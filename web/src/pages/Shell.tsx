@@ -4,6 +4,7 @@
 import { openDrawer, Workspace } from '@studioapps/ui';
 import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { RecordBox, recordPath, useScreen, type Opened } from '../recordbox';
 import { loadAccountSettings } from '../accountSettings';
 import { AppBar, HOME } from '../nav';
 import { match, navigate, useAddress, usePath } from '../router';
@@ -30,7 +31,6 @@ type Params = Record<string, string>;
 export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/dashboard', () => <Dashboard />],
   ['/products', () => <Products />],
-  ['/products/:id', (p) => <ProductPage key={p.id} id={p.id!} />],
   ['/content', () => <ContentPage />],
   ['/content/collections/:id', (p) => <CollectionPage key={p.id} id={p.id!} />],
   ['/content/pages/:id', (p) => <ItemPage key={p.id} id={p.id!} />],
@@ -40,12 +40,23 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/files', () => <FilesPage />],
   ['/members', () => <Customers />],
   ['/members/import', () => <ImportMembers />],
-  ['/members/:id', (p) => <CustomerPage key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],
   ['/accounts', () => <AllAccounts />],
 ];
+
+/** A product or a member, in a box over its list. */
+function opened(path: string): Opened | null {
+  for (const [list, show] of [
+    ['/products', (id: string) => <ProductPage id={id} />],
+    ['/members', (id: string) => <CustomerPage id={id} />],
+  ] as Array<[string, (id: string) => JSX.Element]>) {
+    const found = recordPath(path, list);
+    if (found && !found.rest) return { key: `${list}/${found.id}`, behind: list, show: () => show(found.id) };
+  }
+  return null;
+}
 
 /** Behind StudioHub the install's accounts are the hub's. */
 const NOT_BEHIND_HUB = new Set(['/accounts', '/account']);
@@ -62,7 +73,8 @@ function AccountScreens() {
   useEffect(() => {
     if (rawPath === '/') navigate(HOME, { replace: true });
   }, [rawPath]);
-  const path = rawPath === '/' ? HOME : rawPath;
+  const record = opened(rawPath);
+  const path = useScreen(rawPath === '/' ? HOME : rawPath, record);
   const address = useAddress();
   const left = useNextSteps(address);
   const right = useHelp(address === '/' ? HOME : address);
@@ -87,6 +99,7 @@ function AccountScreens() {
       <Workspace left={left} right={right}>
         <main class="content" key={path}><div class="content__page">{page ?? <NotFound />}</div></main>
       </Workspace>
+      {record && <RecordBox key={record.key} onClose={() => navigate(path)}>{record.show()}</RecordBox>}
     </div>
   );
 }
