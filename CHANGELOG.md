@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- **Lists in popups fill the popup** instead of showing three rows, and nothing in a popup scrolls:
+  more rows are on the next page. (studioapps-common 0.4.1)
+- **A product's popup** fits without scrolling: the description sits beside the picture address.
+
 ## 0.4.1
 
 - **Records open in a popup over their list**, so closing one leaves you where you were. Their

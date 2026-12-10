@@ -107,7 +107,6 @@ function Details({ product, onSaved }: { product: Product; onSaved: () => void }
   const { busy, error, onSubmit } = useSubmit(async () => { await api(`/products/${product.id}`, 'PATCH', { ...v, max_downloads: v.max_downloads ?? 0, download_days: v.download_days ?? 0 }); setSaved(true); onSaved(); });
   return (
     <form class="card form-card" onSubmit={onSubmit}>
-      <h2>Details</h2>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       <div class="form-grid">
@@ -116,8 +115,8 @@ function Details({ product, onSaved }: { product: Product; onSaved: () => void }
         <Field label="One line about it" value={v.summary} onValue={(summary) => set({ summary })} />
         <Field label="Web address name" value={v.slug} onValue={(slug) => set({ slug })} required />
         <Field label="Picture address" type="url" value={v.image_url} onValue={(image_url) => set({ image_url })} placeholder="https://…" />
+        <TextArea label="Description" rows={2} value={v.description} onValue={(description) => set({ description })} placeholder="Markdown works." />
       </div>
-      <TextArea label="Description" rows={3} value={v.description} onValue={(description) => set({ description })} hint="Markdown works." />
       <div class="columns"><details><summary>Made to order</summary>
         <Field label="Address of the app that makes it" type="url" value={v.maker_url} onValue={(maker_url) => set({ maker_url })} hint="It's sent each order, and delivers the finished file. Leave blank for ordinary products." />
       </details>

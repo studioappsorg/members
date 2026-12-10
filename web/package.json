@@ -1,6 +1,6 @@
 {
   "name": "members-web",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@milkdown/crepe": "^7.24.0",
-    "@studioapps/ui": "https://github.com/studioappsorg/studioapps-common/releases/download/v0.4.0/studioapps-ui-0.4.0.tgz",
+    "@studioapps/ui": "https://github.com/studioappsorg/studioapps-common/releases/download/v0.4.1/studioapps-ui-0.4.1.tgz",
     "preact": "^11.3.0"
   },
   "devDependencies": {
