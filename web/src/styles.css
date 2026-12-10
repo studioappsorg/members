@@ -805,3 +805,19 @@ tr.is-link:hover td { background: var(--ui-surface-hover); }
 .box-record .ui-modal__body { padding-top: 4px; }
 .box-record .crumbs { display: none; }
 .box-record__actions { justify-content: flex-start; margin-bottom: 14px; }
+
+/* Help: one question open at a time, close together, as in Timekeeper */
+.help { display: grid; gap: 6px; max-width: none; }
+.help .card + .card { margin-top: 0; }
+.shell--app .content .help .card { padding: 8px 16px; }
+.help-answer { margin-top: 10px; }
+details.card summary { cursor: pointer; }
+
+/* First steps (Welcome), as in Timekeeper */
+.step.is-open { border-color: var(--ui-accent); }
+.step__head { display: flex; gap: 14px; align-items: center; width: 100%; padding: 14px 18px; }
+.step.is-done .step__mark { background: var(--ui-success); border-color: var(--ui-success); color: #fff; }
+.step__body { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+.step__body .form { display: flex; flex-direction: column; gap: 12px; }
+.step__body .actions { display: flex; gap: 12px; align-items: center; }
+.welcome__done { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }

@@ -60,7 +60,7 @@ export function App() {
         </main>
       );
     case 'setup':
-      return <Setup onDone={(session) => { navigate('/', { replace: true }); signedIn(session); }} />;
+      return <Setup onDone={(session) => { navigate('/welcome', { replace: true }); signedIn(session); }} />;
     case 'login':
       return <Login onDone={signedIn} />;
     case 'app': {
