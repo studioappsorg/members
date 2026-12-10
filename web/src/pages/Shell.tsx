@@ -23,6 +23,8 @@ import { CustomerPage, Customers } from './Customers';
 import { ProductPage, Products } from './Products';
 import { SettingsPage } from './Settings';
 import { Users } from './Users';
+import { Help } from './Help';
+import { Welcome } from './Welcome';
 import { useLoad } from '../ui';
 
 type Params = Record<string, string>;
@@ -43,6 +45,8 @@ export const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/settings', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],
+  ['/help', () => <Help />],
+  ['/welcome', () => <Welcome />],
   ['/accounts', () => <AllAccounts />],
 ];
 

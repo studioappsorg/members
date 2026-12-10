@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- **More answers**, at the bottom of How to on every screen, opens Help: short questions, one open at a time.
+- **First steps**, straight after setting up and again from Help: your first product and its price, what it opens, making it live with its link, and payments.
+
 ## 0.4.2
 
 - **Lists in popups fill the popup** instead of showing three rows, and nothing in a popup scrolls:

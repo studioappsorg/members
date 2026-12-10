@@ -37,7 +37,7 @@ export function useNextSteps(address: string): PanelContent {
 
 /** What gets a business selling, until it's done (or hidden). */
 const SET_UP: Record<string, { title: string; detail: string; href: string; owners?: boolean }> = {
-  product: { title: 'Add your first product', detail: 'Then make it live', href: '/products' },
+  product: { title: 'Add your first product', detail: 'A few quick steps', href: '/welcome' },
   stripe: { title: 'Set up payments', detail: 'So people can pay you', href: '/settings?tab=payments', owners: true },
   sale: { title: 'Make your first sale', detail: 'Share a product’s link', href: '/products' },
 };
@@ -154,6 +154,8 @@ const HELP: Array<[screen: RegExp, help: Help, alone?: true]> = [
   [/^\/settings/, { good: ['What StudioHub looks after is changed there, once for every app.', 'To take payments, choose Payments.'] }],
   [/^\/users/, { steps: ['Press Add someone.', 'Put in their name, email and a first password.', 'Tell them the password.'], good: ['These are the people who work here, not your members.'] }, true],
   [/^\/users/, { good: ['Add people and change what they can do in StudioHub.'] }],
+  [/^\/help/, { good: ['Click a question to see its answer.'] }],
+  [/^\/welcome/, { good: ['Do these in order. It takes a few minutes.', 'You can change everything later.'] }],
   [/^\/accounts/, { good: ['Each business here is kept completely apart.'] }],
   [/^\/account/, { good: ['Changing your password logs you out everywhere else.'] }],
 ];
@@ -168,6 +170,7 @@ export function useHelp(address: string): PanelContent {
         {help.steps && <ol class="howto__steps">{help.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
         {help.steps && help.good && <h3 class="side-title">Good to know</h3>}
         {help.good && <ul class="howto__good">{help.good.map((g) => <li key={g}>{g}</li>)}</ul>}
+        {address !== '/help' && <p class="howto__more"><Link href="/help">More answers</Link></p>}
       </div>
     ),
   };
