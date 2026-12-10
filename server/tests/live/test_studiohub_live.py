@@ -149,10 +149,12 @@ def _signed_in(gate: str) -> tuple[httpx.Client, str]:
 
 
 def _until(check: Any, what: str) -> None:
-    for _ in range(100):
+    # The hub's jobs run in the background; a busy CI runner can take a while to get to them.
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         if check():
             return
-        time.sleep(0.1)
+        time.sleep(0.2)
     raise AssertionError(what)
 
 
