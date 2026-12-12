@@ -86,6 +86,8 @@ MANIFEST: dict[str, Any] = {
     # What it tells the hub about, for the activity feed and automations (hubevents.py).
     "events": MANIFEST_EVENTS,
     # What automations can ask it to do (automation.py).
+    # It loads the Demo module's sample business (demo.py).
+    "demo": {"format": 1},
     "actions": MANIFEST_ACTIONS,
     # Figures for StudioHub's Home (design §7).
     "stats": [
@@ -666,6 +668,38 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return {"users": len(keep)}
+
+    # The Demo module's sample business (demo.py; StudioHub README "Demo accounts").
+
+    @router.get("/accounts/{name}/demo", dependencies=signed)
+    def demo_status(name: str) -> dict[str, Any]:
+        from . import demo
+
+        conn = connect(tenancy.place(settings, _known_account(settings, name)).database_path)
+        try:
+            return {"empty": demo.is_empty(conn), "format": demo.FORMAT}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/demo/load", dependencies=signed)
+    def demo_load(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Writes the account's sample records in one go. Without `replace` the account must be empty."""
+        from . import demo
+
+        where = tenancy.place(settings, _known_account(settings, name))
+        conn = connect(where.database_path)
+        try:
+            with transaction(conn):
+                if body.get("replace"):
+                    demo.clear(conn, where)
+                elif not demo.is_empty(conn):
+                    raise ProblemError(409, "not-empty", "This account already has members or products")
+                try:
+                    return demo.load(conn, where, body)
+                except (demo.DemoError, KeyError, TypeError, ValueError) as exc:
+                    raise ProblemError(422, "bad-demo", "The sample data isn't valid", str(exc)) from exc
+        finally:
+            conn.close()
 
     @router.get("/accounts/{name}/stats", dependencies=signed)
     def account_stats(name: str) -> dict[str, Any]:

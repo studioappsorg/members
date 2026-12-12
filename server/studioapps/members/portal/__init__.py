@@ -296,6 +296,14 @@ def send_code(ctx: Ctx, email: str) -> None:
 def check_code(ctx: Ctx, email: str, code: str) -> str | None:
     """The member's id, if that's their code."""
     digits = re.sub(r"\D", "", code)
+    from .. import demo
+
+    published = demo.signin_code(ctx.conn)
+    if published and hmac.compare_digest(digits, published):
+        # A sample member on a demo account: the emailed code goes to the demo's mail sink.
+        row = ctx.conn.execute("SELECT id FROM members WHERE email = ?", (email,)).fetchone()
+        if row is not None and demo.is_demo_member(ctx.conn, row["id"]):
+            return str(row["id"])
     with transaction(ctx.conn):
         row = ctx.conn.execute(
             "SELECT c.*, m.id AS mid FROM member_codes c JOIN members m ON m.id = c.member_id"
