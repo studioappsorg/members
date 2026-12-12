@@ -13,42 +13,53 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { currency } from '../accountSettings';
-import { api, type DashboardInfo, type FileInfo, type Product, type ProductType } from '../api';
+import { api, type Business, type DashboardInfo, type FileInfo, type Product, type Template } from '../api';
+import { BusinessTypes, makeFromTemplate, TemplateFields, TemplatePicker } from '../business';
 import { Link, navigate } from '../router';
 import { useIsOwner } from '../session';
 import { uploadFile } from '../upload';
-import { Button, CopyText, Field, Notice, PageHeader, Select, UserError, useLoad, useSubmit } from '../ui';
-import { TYPES } from './Products';
+import { Button, CopyText, Field, Loading, Notice, PageHeader, Select, UserError, useLoad, useSubmit } from '../ui';
 
 type Paid = 'free' | 'one_off' | 'recurring';
 
 export function Welcome() {
   const owner = useIsOwner();
-  const [step, setStep] = useState(1);
+  const [loaded] = useLoad(() => api<Business>('/settings/business'));
+  const [saved, setSaved] = useState<Business | null>(null);
+  const [step, setStep] = useState<number | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [paid, setPaid] = useState<Paid>('one_off');
+  if (loaded.state !== 'ready') return <Loading result={loaded}>{() => null}</Loading>;
+  const business = saved ?? loaded.data;
+  // Owners start by saying what they sell, unless they have.
+  const first = owner && !loaded.data.chosen ? 0 : 1;
+  const at = step ?? first;
   const last = owner ? 4 : 3;
   return (
     <>
       <PageHeader title="Let's get you selling" intro="A few quick steps. You can change everything later, and skip anything you've done." />
       <ol class="steps">
-        <Step n={1} at={step} title="Your first product" done={step > 1}>
-          <FirstProduct onDone={(p, how) => { setProduct(p); setPaid(how); setStep(2); }} onSkip={() => setStep(last + 1)} />
+        {owner && (
+          <Step n={0} label="1" at={at} title="What you sell" done={at > 0}>
+            <BusinessTypes business={business} action="Next" onSaved={(b) => { setSaved(b); setStep(1); }} />
+          </Step>
+        )}
+        <Step n={1} label={owner ? '2' : '1'} at={at} title="Your first product" done={at > 1}>
+          <FirstProduct business={business} onDone={(p, how) => { setProduct(p); setPaid(how); setStep(2); }} onSkip={() => setStep(last + 1)} />
         </Step>
-        <Step n={2} at={step} title="What people get" done={step > 2}>
+        <Step n={2} label={owner ? '3' : '2'} at={at} title="What people get" done={at > 2}>
           {product && <WhatItOpens product={product} onDone={() => setStep(3)} />}
         </Step>
-        <Step n={3} at={step} title="Make it live, and share its link" done={step > 3}>
+        <Step n={3} label={owner ? '4' : '3'} at={at} title="Make it live, and share its link" done={at > 3}>
           {product && <GoLive product={product} onDone={() => setStep(owner && paid !== 'free' ? 4 : last + 1)} />}
         </Step>
         {owner && (
-          <Step n={4} at={step} title="Take payments" done={step > 4}>
+          <Step n={4} label="5" at={at} title="Take payments" done={at > 4}>
             <Payments onDone={() => setStep(5)} />
           </Step>
         )}
       </ol>
-      {step > last && (
+      {at > last && (
         <div class="welcome__done">
           <Notice tone="success">You're set. Products, content and members are all at the top.</Notice>
           <div class="actions"><Link href="/dashboard" class="btn btn--primary">Go to the dashboard</Link></div>
@@ -58,42 +69,31 @@ export function Welcome() {
   );
 }
 
-function Step({ n, at, title, done, children }: { n: number; at: number; title: string; done: boolean; children: ComponentChildren }) {
+function Step({ n, label, at, title, done, children }: { n: number; label: string; at: number; title: string; done: boolean; children: ComponentChildren }) {
   const open = n === at;
   return (
     <li class={`step${open ? ' is-open' : ''}${done ? ' is-done' : ''}`}>
-      <div class="step__head"><span class="step__mark">{done ? '✓' : n}</span><strong>{title}</strong></div>
+      <div class="step__head"><span class="step__mark">{done ? '✓' : label}</span><strong>{title}</strong></div>
       {open && <div class="step__body">{children}</div>}
     </li>
   );
 }
 
-const PAID: Array<[Paid, string]> = [['one_off', 'One payment'], ['recurring', 'Every month'], ['free', 'Free']];
-
-function FirstProduct({ onDone, onSkip }: { onDone: (p: Product, paid: Paid) => void; onSkip: () => void }) {
+function FirstProduct({ business, onDone, onSkip }: { business: Business; onDone: (p: Product, paid: Paid) => void; onSkip: () => void }) {
+  const [template, setTemplate] = useState<Template>(business.templates[0]!);
   const [name, setName] = useState('');
-  const [type, setType] = useState<ProductType>('digital');
-  const [paid, setPaid] = useState<Paid>('one_off');
   const [amount, setAmount] = useState('');
   const { busy, error, onSubmit } = useSubmit(async () => {
-    const cents = Math.round(Number(amount) * 100);
-    if (paid !== 'free' && !(cents > 0)) throw new UserError('Put in what it costs, or choose Free.');
-    const made = await api<Product>('/products', 'POST', { name, type });
-    await api(`/products/${made.id}/prices`, 'POST', {
-      kind: paid, label: '', currency: currency(), amount: paid === 'free' ? 0 : cents,
-      ...(paid === 'recurring' ? { interval: 'month' } : {}),
-    });
-    onDone(await api<Product>(`/products/${made.id}`), paid);
+    const kind = template.price?.kind;
+    if (kind && kind !== 'free' && !(Number(amount) > 0)) throw new UserError('Put in what it costs.');
+    const made = await makeFromTemplate(template, name, amount);
+    onDone(made, kind === 'free' ? 'free' : kind === 'recurring' || kind === 'plan' ? 'recurring' : 'one_off');
   });
   return (
     <form class="form" onSubmit={onSubmit}>
       {error && <Notice tone="error">{error}</Notice>}
-      <div class="form-grid">
-        <Field label="Name" value={name} onValue={setName} required placeholder="My course" />
-        <Select label="What it is" value={type} onValue={(v) => setType(v as ProductType)} options={TYPES} />
-        <Select label="How it's paid" value={paid} onValue={(v) => setPaid(v as Paid)} options={PAID} />
-        {paid !== 'free' && <Field label={`Price (${currency()})`} type="number" min={0} step="any" value={amount} onValue={setAmount} required placeholder="49.00" />}
-      </div>
+      <TemplatePicker templates={business.templates} picked={template.key} onPick={setTemplate} />
+      <TemplateFields template={template} name={name} onName={setName} amount={amount} onAmount={setAmount} />
       <p class="hint">More prices, payment plans and free trials are on the product's Prices tab.</p>
       <div class="actions">
         <Button type="submit" variant="primary" busy={busy}>Next</Button>

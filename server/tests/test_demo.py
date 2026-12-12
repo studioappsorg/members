@@ -117,3 +117,15 @@ def test_only_into_an_empty_account_unless_replacing(app: TestClient, behind: Se
     assert count(behind, "SELECT COUNT(*) FROM files") == 2
     assert app.post(LOAD, json=body()).status_code == 401
     assert app.post(LOAD, json=body(format=2, replace=True), headers=signed()).status_code == 422
+
+
+def test_sets_what_the_business_sells_and_the_templates(app: TestClient, behind: Settings) -> None:
+    provision(app)
+    records = {**DOC["records"], "business_types": ["classes", "spaceships"],
+               "products": [{**p, "template": "class_pack" if p["key"] != "pack-unlimited" else "unlimited"}
+                            for p in DOC["records"]["products"]]}  # fmt: skip
+    assert app.post(LOAD, json=body(records=records), headers=signed()).status_code == 200
+    got = app.get(f"{API}/settings/business", headers=person()).json()
+    assert got["types"] == ["classes"] and got["words"]["credits"] == "classes"
+    templates = {p["name"]: p["template"] for p in app.get(f"{API}/products", headers=person()).json()["data"]}
+    assert set(templates.values()) == {"class_pack", "unlimited"}

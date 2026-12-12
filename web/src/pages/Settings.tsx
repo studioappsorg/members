@@ -14,6 +14,7 @@ import { PayPalCard } from './SettingsPayPal';
 import { StripeCard } from './SettingsStripe';
 import { PortalCard } from './SettingsPortal';
 import { BackupCard } from './SettingsBackup';
+import { BusinessTypes } from '../business';
 import { useHub, useIsOwner, useSession } from '../session';
 import { Tabs, type Tab } from '../tabs';
 import { Button, Checkbox, CopyText, describe, EmptyState, Field, formatDate, FromHub, Loading, Notice, PageHeader, Parts, Select, useLoad, useSubmit } from '../ui';
@@ -65,6 +66,11 @@ function Business() {
     <div class="settings">
       <div class="columns"><AccountName locked={result.data.settings.locked} />
       <RoleNames initial={result.data.settings.role_names.user} locked={result.data.settings.locked} onSaved={reload} /></div>
+      <section class="card form-card">
+        <h2>What you sell</h2>
+        <p class="muted">This puts the right kinds of product first when you add one, and sets the words members see.</p>
+        <BusinessTypes business={result.data.settings.business} onSaved={reload} />
+      </section>
       <GeneralForm initial={result.data.settings.general} zones={result.data.zones} locked={result.data.settings.locked} />
     </div>
   )}</Loading>;

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+- **What you sell.** Owners tick what the business sells: Classes and sessions, Digital products,
+  Courses and training, or Memberships and communities (more than one is fine). It's the first of
+  the first steps, and in Settings > Business. `GET` and `PUT /api/v1/settings/business`.
+- **Product templates.** Adding a product starts from a kind of product: Class pack, Membership with
+  classes, Unlimited membership, Intro offer, Download, Made to order, Course, Course with a payment
+  plan, Subscription, Free membership, or Something else. The business's own kinds come first. A
+  template sets the product type and the shape of its first price (a class pack lasts 90 days, a
+  membership renews monthly), and the product remembers it (`template`).
+- **Words that fit.** The first type ticked sets the words members will see, such as "classes"
+  instead of "credits" (`words` in the business settings). The member area uses them from the
+  member area overhaul on.
+- **Demo:** the sample business can say what it sells (`business_types`) and which template each
+  product came from (`template`).
+
 ## 0.5.0
 
 - **The Demo module's sample business** (StudioHub 0.10.1 and the Demo module): Members loads Swan

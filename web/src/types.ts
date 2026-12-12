@@ -76,6 +76,22 @@ export interface AccountSettings {
   role_names: Record<Role, string>;
   /** Fields StudioHub looks after, with where in the hub to change each. */
   locked: Record<string, string>;
+  business: Business;
+}
+
+export type BusinessType = 'classes' | 'digital' | 'courses' | 'community';
+
+export interface Template {
+  key: string; for: BusinessType | ''; name: string; about: string; example: string; type: ProductType; suggested: boolean;
+  price: { kind: 'free' | 'one_off' | 'recurring' | 'plan'; access_days?: number; interval?: 'month' | 'year'; payments?: number } | null;
+}
+
+/** What the business sells (Settings > Business), and what that brings. */
+export interface Business {
+  types: BusinessType[]; chosen: boolean;
+  choices: Array<{ key: BusinessType; name: string; about: string }>;
+  words: { credit: string; credits: string; library: string; lead: string };
+  templates: Template[];
 }
 
 export interface SmtpSettings {
@@ -103,7 +119,7 @@ export type ProductType = 'membership' | 'digital' | 'bundle';
 
 export interface Product {
   id: string; name: string; slug: string; type: ProductType; summary: string; description: string; image_url: string;
-  status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number;
+  status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number; template: string;
   maker_url: string; max_downloads: number | null; download_days: number | null;
 }
 

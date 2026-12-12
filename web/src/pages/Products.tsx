@@ -3,7 +3,8 @@
 import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { currency } from '../accountSettings';
-import { api, type Price, type PriceKind, type Product, type ProductType } from '../api';
+import { api, type Business, type Price, type PriceKind, type Product, type ProductType, type Template } from '../api';
+import { makeFromTemplate, TemplateFields, TemplatePicker } from '../business';
 import { ask, FormBox } from '../box';
 import { Pack } from '../packs';
 import { Opens } from '../opens';
@@ -56,16 +57,25 @@ export function Products() {
 }
 
 function NewProduct({ onClose }: { onClose: () => void }) {
+  const [loaded] = useLoad(() => api<Business>('/settings/business'));
+  const [picked, setPicked] = useState<Template | null>(null);
   const [name, setName] = useState('');
-  const [type, setType] = useState<ProductType>('digital');
+  const [amount, setAmount] = useState('');
+  const templates = loaded.state === 'ready' ? loaded.data.templates : [];
+  const template = picked ?? templates[0] ?? null;
   const { busy, error, onSubmit } = useSubmit(async () => {
-    const made = await api<Product>('/products', 'POST', { name, type });
+    if (!template) return;
+    const made = await makeFromTemplate(template, name, amount);
     navigate(`/products/${made.id}`);
   });
   return (
-    <FormBox title="Add a product" intro="You can change all of it later." action="Add" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
-      <Field label="Name" value={name} onValue={setName} required />
-      <Select label="What it is" value={type} onValue={(v) => setType(v as ProductType)} options={TYPES} />
+    <FormBox title="Add a product" intro="Choose what kind it is. You can change all of it later." action="Add" busy={busy} disabled={!template} error={error} onSubmit={onSubmit} onClose={onClose}>
+      <Loading result={loaded}>{() => template && (
+        <>
+          <TemplatePicker templates={templates} picked={template.key} onPick={setPicked} />
+          <TemplateFields template={template} name={name} onName={setName} amount={amount} onAmount={setAmount} />
+        </>
+      )}</Loading>
     </FormBox>
   );
 }
