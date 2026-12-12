@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- **The Demo module's sample business** (StudioHub 0.10.1 and the Demo module): Members loads Swan
+  River Yoga's class packs, the downloads they open (Yoga Basics and the Pose Library, made into
+  PDFs), everyone who bought a pack and every purchase, when StudioHub asks (`GET` and
+  `POST /_studio/accounts/{account}/demo[/load]`, format 1 from studioappsorg/demo
+  `docs/formats/members.md`). Downloads stay open while a pack lasts and open again on renewal,
+  using Members' own access rules. Only into an empty account, or in place of the sample data on a
+  reset. Nothing is emailed or reported while loading.
+- **A published sign-in code for sample members** on a demo account, because their emailed code
+  goes to the demo's mail sink. Only members the demo loaded can use it.
+
 ## 0.4.3
 
 - **More answers**, at the bottom of How to on every screen, opens Help: short questions, one open at a time.
