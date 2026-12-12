@@ -9,6 +9,7 @@ const DEFAULTS: AccountSettings = {
   general: { timezone: '', currency: 'AUD', week_starts: 1, date_format: '' },
   role_names: { owner: 'Owner', user: 'User' },
   locked: {},
+  business: { types: [], chosen: false, choices: [], words: { credit: 'credit', credits: 'credits', library: 'Library', lead: 'Your library' }, templates: [] },
 };
 
 let current: AccountSettings = DEFAULTS;
@@ -45,4 +46,9 @@ export function formatDateTime(when: Date): string {
 export function formatDay(when: Date): string {
   const locale = dateLocale();
   return locale ? when.toLocaleDateString(locale, DAY) : when.toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+/** The words that go with what the business sells: "classes" or "credits", and so on. */
+export function words(): AccountSettings['business']['words'] {
+  return current.business.words;
 }

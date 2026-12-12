@@ -155,12 +155,20 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
     counts: dict[str, int] = {}
     access_days: dict[str, int | None] = {}
 
+    from . import business
+    from .api.settings import put_group
+
+    types = [t for t in records.get("business_types", []) if t in business.WORDS]
+    if types:
+        put_group(conn, "business", business.Business(types=types))
+
     for n, p in enumerate(records.get("products", [])):
         product_id = new_id("product")
         conn.execute(
-            "INSERT INTO products (id, name, slug, type, summary, description, status, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, 'live', ?, ?)",
-            (product_id, p["name"], p["slug"], p.get("type", "membership"), p.get("summary", ""),
+            "INSERT INTO products (id, name, slug, type, template, summary, description, status, created_at,"
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'live', ?, ?)",
+            (product_id, p["name"], p["slug"], p.get("type", "membership"),
+             p.get("template", "") if p.get("template", "") in business.TEMPLATE_KEYS else "", p.get("summary", ""),
              p.get("description", ""), stamp, stamp),
         )  # fmt: skip
         price = p.get("price") or {"kind": "free"}

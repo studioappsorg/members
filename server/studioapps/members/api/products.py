@@ -29,7 +29,10 @@ def slugify(text: str) -> str:
 
 class ProductIn(Strict):
     name: Name
-    type: Kind = "digital"
+    type: Kind | None = None
+    """None: the template's type, or digital."""
+    template: Annotated[str, Field(max_length=40)] = ""
+    """Which product template it was made from (Settings > Business lists them)."""
     slug: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9]*(-[a-z0-9]+)*$")] = ""
     summary: Medium = ""
     description: Long = ""
@@ -130,13 +133,20 @@ def list_products(conn: Db, _: ReadKey, archived: bool = False) -> dict[str, Any
 
 @router.post("/products", status_code=201, summary="Add a product")
 def add_product(body: ProductIn, conn: Db, who: WriteKey) -> dict[str, Any]:
+    from .. import business
+
+    template = body.template if body.template != "other" else ""
+    if template and template not in business.TEMPLATE_KEYS:
+        raise ProblemError(422, "unknown-template", "There's no product template by that name")
+    kind = body.type or next((t["type"] for t in business.TEMPLATES if t["key"] == template), "digital")
     with transaction(conn):
         product_id = new_id("product")
-        data = body.model_dump()
+        data = {**body.model_dump(), "type": kind, "template": template}
         data["slug"] = _free_slug(conn, data["slug"] or slugify(body.name))
         conn.execute(
-            "INSERT INTO products (id, name, slug, type, summary, description, image_url, status, created_at,"
-            " updated_at) VALUES (:id, :name, :slug, :type, :summary, :description, :image_url, :status, :at, :at)",
+            "INSERT INTO products (id, name, slug, type, template, summary, description, image_url, status,"
+            " created_at, updated_at) VALUES (:id, :name, :slug, :type, :template, :summary, :description,"
+            " :image_url, :status, :at, :at)",
             {**data, "id": product_id, "at": now()},
         )
         audit.record(conn, who, "product", product_id, "created", {"name": body.name})

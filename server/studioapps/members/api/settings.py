@@ -10,7 +10,7 @@ from zoneinfo import available_timezones
 from fastapi import APIRouter, Request
 from pydantic import Field, field_validator
 
-from .. import mailer
+from .. import business, mailer
 from ..config import Settings
 from ..db import now, transaction
 from ..deps import Db, OwnerKey, OwnerReadKey, ReadKey
@@ -94,7 +94,20 @@ def read_settings(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
         "general": general(conn).model_dump(),
         "role_names": {"owner": "Owner", "user": role_names(conn).user or "User"},
         "locked": shared.locked(conn, hub),
+        "business": business.view(conn),
     }
+
+
+@router.get("/business", summary="What the business sells: its types, product templates and words")
+def read_business(conn: Db, _: ReadKey) -> dict[str, Any]:
+    return business.view(conn)
+
+
+@router.put("/business", summary="Change what the business sells")
+def put_business(body: business.Business, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    with transaction(conn):
+        put_group(conn, "business", body)
+    return business.view(conn)
 
 
 @router.put("/general", summary="Change the general settings")
