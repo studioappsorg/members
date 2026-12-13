@@ -10,6 +10,15 @@
 {% if cancelled == 'yes' %}<p class="notice notice--good" role="status">Cancelled. The class is back in your pack.</p>
 {% elif cancelled == 'late' %}<p class="notice" role="status">Cancelled. It was too close to the start to give the class back.</p>
 {% elif cancelled == 'failed' %}<p class="notice notice--bad" role="alert">That couldn't be cancelled. Please contact {{ business }}.</p>{% endif %}
+{% if waiting == 'yes' %}<p class="notice notice--good" role="status">You're on the waiting list. If a place comes free we'll email you, and it's yours if you take it in time.</p>
+{% elif waiting == 'left' %}<p class="notice" role="status">You've left the waiting list.</p>
+{% elif waiting == 'declined' %}<p class="notice" role="status">You let the place go. Thanks for saying.</p>
+{% elif waiting == 'gone' %}<p class="notice notice--bad" role="alert">That place has gone: the time to take it may have passed.</p>
+{% elif waiting == 'failed' %}<p class="notice notice--bad" role="alert">That couldn't be done. Please try again.</p>{% endif %}
+{% for w in queued if w.status == 'offered' %}<section class="card offer"><h2>A place is yours: {{ w.title }}</h2>
+<p>{{ ctx.when(w.start_utc) }}. Take it by <strong>{{ ctx.when(w.offer_until).split(', ')[-1] }}</strong>{% if w.needs_credit %}; it uses {{ w.credit_cost }} {{ 'class' if w.credit_cost == 1 else 'classes' }} from your pack{% endif %}. After that it goes to the next person.</p>
+<div class="actions"><form method="post" action="{{ base }}/waiting/{{ w.id }}/accept"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Take the place</button></form>
+<form method="post" action="{{ base }}/waiting/{{ w.id }}/decline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">No thanks</button></form></div></section>{% endfor %}
 {% if problem %}<p class="notice notice--bad" role="alert">{{ problem }}. Please try again in a moment.</p>{% endif %}
 {% if credit_lines %}{{ credit_cards(credit_lines, ctx) }}{% endif %}
 {% if mine %}
@@ -19,6 +28,13 @@
 <form method="post" action="{{ base }}/bookings/{{ p.booking_id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain button--small" aria-label="Cancel {{ p.title }}, {{ ctx.when(p.start_utc) }}">Cancel</button></form></li>{% endfor %}
 </ul></section>
 {% endif %}
+{% set lined = queued | selectattr('status', 'equalto', 'waiting') | list %}
+{% if lined %}
+<section><h2>Waiting lists</h2><ul class="items">
+{% for w in lined %}<li class="item"><div class="item__body"><h3>{{ w.title }}</h3><p class="quiet">{{ ctx.when(w.start_utc) }} · number {{ w.position }} in line</p></div>
+<form method="post" action="{{ base }}/waiting/{{ w.id }}/leave"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain button--small" aria-label="Leave the waiting list for {{ w.title }}">Leave</button></form></li>{% endfor %}
+</ul></section>
+{% endif %}
 <section class="timetable"><h2>Timetable</h2>
 {% if not days %}<div class="empty"><p>No classes this week.</p></div>{% endif %}
 {% for day, classes in days.items() %}
@@ -26,6 +42,9 @@
 <ul class="items">{% for s in classes %}<li class="item">
   <div class="item__body"><h3>{{ ctx.when(s.start_utc).split(', ')[1] }} · {{ s.title }}</h3><p class="quiet">{{ s.with }}{% if s.room %} · {{ s.room }}{% endif %} · {% if s.full %}Full{% else %}{{ s.places_left }} {{ 'place' if s.places_left == 1 else 'places' }} left{% endif %}</p></div>
   {% if s.booking_id %}<span class="badge">Booked</span>
+  {% elif s.waiting and s.waiting.status == 'offered' %}<span class="badge">A place is yours</span>
+  {% elif s.waiting %}<span class="quiet">Waiting · number {{ s.waiting.position }}</span>
+  {% elif s.full and s.waitlist and s.open %}<form method="post" action="{{ base }}/wait/{{ s.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain button--small" aria-label="Join the waiting list for {{ s.title }}, {{ ctx.when(s.start_utc) }}">Join waiting list</button></form>
   {% elif s.full %}<span class="quiet">Full</span>
   {% elif not s.open %}<span class="quiet">Closed</span>
   {% else %}<a class="button button--small" href="{{ base }}/book/{{ s.id }}" aria-label="Book {{ s.title }}, {{ ctx.when(s.start_utc) }}">Book</a>{% endif %}

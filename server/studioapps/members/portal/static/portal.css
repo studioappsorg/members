@@ -65,3 +65,4 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .lead { font-size: 1.1rem; color: var(--quiet); margin-top: -.4rem; }
 .pager { display: flex; justify-content: space-between; margin-top: 1.2rem; }
 .small { font-size: .85rem; }
+.offer { border-color: var(--accent); } .actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }

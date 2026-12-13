@@ -11,6 +11,13 @@
 {% if failed %}<p class="notice notice--bad" role="alert">{{ failed }}. Nothing was taken from your pack.</p>{% endif %}
 {% if s.booking_id %}
 <p class="notice notice--good">You're booked. <a href="{{ base }}/book">See your bookings</a>.</p>
+{% elif s.waiting and s.waiting.status == 'offered' %}
+<p class="notice notice--good">A place is yours if you take it. <a href="{{ base }}/book">Take it on your bookings</a>.</p>
+{% elif s.waiting %}
+<p class="notice">You're number {{ s.waiting.position }} on the waiting list. We'll email you if a place comes free.</p>
+{% elif s.full and s.waitlist %}
+<section class="card"><p>This class is full. Join the waiting list: if a place comes free, the first in line is emailed and has a little while to take it{% if s.needs_credit %}, and the class only comes from your pack if you do{% endif %}.</p>
+<form method="post" action="{{ base }}/wait/{{ s.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Join the waiting list</button></form></section>
 {% elif s.full %}
 <p class="notice">This class is full.</p>
 {% elif not s.open %}
