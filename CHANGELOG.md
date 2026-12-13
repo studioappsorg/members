@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0
+
+- **Members book classes in the member area** (behind StudioHub 0.12.0, with Bookings 0.23.0): a
+  Book tab, for a business that sells classes, with the week's timetable, places left, their
+  classes left and their bookings. Booking a class that needs a pack holds a class from theirs;
+  without one they see the packs that would do, with Buy. Cancelling before the cut-off (2 hours
+  unless the studio changes it in Bookings) gives the class back; later uses it. Bookings' own
+  public timetable sends people here to book those classes. One sign-in: the member area's.
+- **Bookings asks Members** about a member's classes through the hub (`answers`):
+  `credits.balance`, `credits.hold`, `credits.use`, `credits.return`. Staff booking someone into
+  a class in Bookings hold a class from their pack; a class that ends, a no-show or a late cancel
+  uses it; a cancelled class gives everyone's back.
+
 ## 0.7.0
 
 - **Credits.** A product can let buyers book classes: a number of classes for each purchase, or

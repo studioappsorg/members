@@ -146,6 +146,15 @@ class Ctx:
     def go(self, path: str) -> RedirectResponse:
         return RedirectResponse(self.base + path, 303)
 
+    @property
+    def books(self) -> bool:
+        """Members book classes here: behind StudioHub (with Bookings), for a business that sells
+        classes."""
+        from .. import business
+
+        settings: Settings = self.request.app.state.settings
+        return bool(settings.hub) and "classes" in business.read(self.conn).types
+
 
 HEADERS = {
     "Cache-Control": "no-store",
@@ -217,7 +226,7 @@ def error_page(request: Request, status: int, title: str, detail: str) -> Respon
 
 
 def install(app: FastAPI, prefix: str) -> None:
-    from . import buying, learning, pages  # noqa: F401  (they add their pages to `routes`)
+    from . import booking, buying, learning, pages  # noqa: F401  (they add their pages to `routes`)
 
     app.include_router(routes, prefix=f"{prefix}/my")
     app.include_router(routes, prefix=f"{prefix}/a/{{account_id}}/my")

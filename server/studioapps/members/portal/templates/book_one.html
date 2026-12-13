@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{% if s %}{{ s.title }} · {% endif %}{{ business }}{% endblock %}
+{% block main %}
+<p><a href="{{ base }}/book">← Timetable</a></p>
+{% if gone or not s %}
+<div class="empty"><h2>That class can't be booked</h2><p>It may have been cancelled or already started. <a href="{{ base }}/book">See the timetable</a>.</p></div>
+{% else %}
+<h1>{{ s.title }}</h1>
+<p class="lead">{{ ctx.when(s.start_utc) }}{% if s.with %} · with {{ s.with }}{% endif %}{% if s.room %} · {{ s.room }}{% endif %}</p>
+{% if s.description %}<div class="prose">{{ markdown(s.description) }}</div>{% endif %}
+{% if failed %}<p class="notice notice--bad" role="alert">{{ failed }}. Nothing was taken from your pack.</p>{% endif %}
+{% if s.booking_id %}
+<p class="notice notice--good">You're booked. <a href="{{ base }}/book">See your bookings</a>.</p>
+{% elif s.full %}
+<p class="notice">This class is full.</p>
+{% elif not s.open %}
+<p class="notice">Booking for this class has closed.</p>
+{% elif s.needs_credit and not enough %}
+<section class="card"><h2>You need a pack or membership to book this</h2>
+<p class="quiet">Choose one, and come back to book once it's yours.</p>
+{% if packs %}<ul class="items">{% for p in packs %}<li class="item"><div class="item__body"><h3>{{ p.name }}</h3><p class="quiet">{% if p.unlimited %}As many classes as you like{% else %}{{ p.credits }} {{ label('class', p.credits) }}{% endif %}{% if p.summary %} · {{ p.summary }}{% endif %}</p></div>
+<strong>{{ money(p.price.amount, p.price.currency) }}{% if p.price.interval %}/{{ 'mo' if p.price.interval == 'month' else 'yr' }}{% endif %}</strong>
+<a class="button button--small" href="{{ p.url }}">Buy</a></li>{% endfor %}</ul>
+{% else %}<p>Please contact {{ business }}.</p>{% endif %}
+</section>
+{% else %}
+<section class="card"><form method="post" action="{{ base }}/book/{{ s.id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% if s.needs_credit %}<p>{% if have.unlimited %}Included in your membership.{% else %}Uses {{ s.credit_cost }} {{ label(s.credit_kind, s.credit_cost) }} from your pack · {{ have.count }} left.{% endif %}
+Cancel at least {{ (s.cutoff_minutes // 60) if s.cutoff_minutes >= 60 else s.cutoff_minutes }} {{ 'hours' if s.cutoff_minutes > 60 else 'hour' if s.cutoff_minutes == 60 else 'minutes' }} before to get it back.</p>{% endif %}
+<button class="button">Book this class</button>
+</form></section>
+{% endif %}
+{% endif %}
+{% endblock %}

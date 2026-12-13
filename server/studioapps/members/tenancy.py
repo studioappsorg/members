@@ -53,6 +53,11 @@ def _hub_name(settings: Settings, account_id: str) -> str:
     return _hub_names[key]
 
 
+def hub_name(settings: Settings, account_id: str) -> str:
+    """Behind StudioHub: the hub's username for the account, as other apps know it."""
+    return _hub_name(settings, account_id)
+
+
 def place(settings: Settings, account_id: str) -> Place:
     """Where an account's data is (behind StudioHub, its hub account's folder)."""
     if settings.hub:

@@ -57,3 +57,11 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .credit p { margin: 0; }
 .credit__count { font-size: 1.05rem; }
 .credit__count strong { font-size: 2rem; line-height: 1.1; margin-right: .25rem; }
+.notice { padding: .7rem .9rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); margin: 0 0 1rem; }
+.notice--good { background: var(--good-bg); color: var(--good); border-color: transparent; }
+.notice--bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; background: var(--good-bg); color: var(--good); font-size: .85rem; font-weight: 600; }
+.timetable__day { margin: 1.4rem 0 .6rem; font-size: 1rem; color: var(--quiet); text-transform: uppercase; letter-spacing: .04em; }
+.lead { font-size: 1.1rem; color: var(--quiet); margin-top: -.4rem; }
+.pager { display: flex; justify-content: space-between; margin-top: 1.2rem; }
+.small { font-size: .85rem; }

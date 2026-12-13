@@ -53,6 +53,7 @@ from .automation import MANIFEST_ACTIONS
 from .config import ACCOUNT_NAME, APP_FOLDER, Settings
 from .db import connect, migrate_account, now, transaction
 from .errors import ProblemError, problems
+from .hubanswers import ANSWERS
 from .hubevents import MANIFEST_EVENTS
 
 log = logging.getLogger("members")
@@ -89,6 +90,9 @@ MANIFEST: dict[str, Any] = {
     # It loads the Demo module's sample business (demo.py).
     "demo": {"format": 1},
     "actions": MANIFEST_ACTIONS,
+    # What other apps may ask it straight away, through the hub (hubanswers.py): Bookings and
+    # members' classes.
+    "answers": ANSWERS,
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "members", "label": "Members", "format": "number", "link": f"/{SLUG}/members"},
@@ -784,6 +788,30 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         conn = connect(where.database_path)
         try:
             return hubactions.perform(conn, where, idempotency_key, action, body, claims)
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{name}/answers/{question}")
+    def answer(
+        name: str,
+        question: str,
+        body: dict[str, Any],
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008  (a closure: Annotated can't name it)
+    ) -> dict[str, Any]:
+        """Another app asking, through the hub (hubanswers.py). `from` names it."""
+        from . import hubanswers
+        from .portal import home_url
+
+        account_id = _known_account(settings, name)
+        main = _main(settings)
+        try:
+            tenancy.check_open(main, account_id)
+        finally:
+            main.close()
+        where = tenancy.place(settings, account_id)
+        conn = connect(where.database_path)
+        try:
+            return hubanswers.answer(conn, question, body, str(claims.get("from") or ""), home_url(settings, where))
         finally:
             conn.close()
 

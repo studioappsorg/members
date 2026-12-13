@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "parts.html" import credit_cards %}
+{% block title %}Book a class · {{ business }}{% endblock %}
+{% block main %}
+<h1>Book a class</h1>
+{% if unavailable %}
+<div class="empty"><h2>Booking isn't open here yet</h2><p>Please contact {{ business }} to book.</p></div>
+{% else %}
+{% if booked %}<p class="notice notice--good" role="status">You're booked. It's in your list below, and we've emailed you.</p>{% endif %}
+{% if cancelled == 'yes' %}<p class="notice notice--good" role="status">Cancelled. The class is back in your pack.</p>
+{% elif cancelled == 'late' %}<p class="notice" role="status">Cancelled. It was too close to the start to give the class back.</p>
+{% elif cancelled == 'failed' %}<p class="notice notice--bad" role="alert">That couldn't be cancelled. Please contact {{ business }}.</p>{% endif %}
+{% if problem %}<p class="notice notice--bad" role="alert">{{ problem }}. Please try again in a moment.</p>{% endif %}
+{% if credit_lines %}{{ credit_cards(credit_lines, ctx) }}{% endif %}
+{% if mine %}
+<section><h2>Your bookings</h2><ul class="items">
+{% for p in mine %}<li class="item"><div class="item__body"><h3>{{ p.title }}</h3><p class="quiet">{{ ctx.when(p.start_utc) }}{% if p.with %} · {{ p.with }}{% endif %}{% if p.room %} · {{ p.room }}{% endif %}</p>
+{% if p.credit == 'held' %}<p class="quiet small">{% if p.late %}Cancelling now uses the class.{% else %}Free to cancel until {{ cutoff // 60 if cutoff >= 60 else cutoff }} {{ 'hours' if cutoff > 60 else 'hour' if cutoff == 60 else 'minutes' }} before.{% endif %}</p>{% endif %}</div>
+<form method="post" action="{{ base }}/bookings/{{ p.booking_id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain button--small" aria-label="Cancel {{ p.title }}, {{ ctx.when(p.start_utc) }}">Cancel</button></form></li>{% endfor %}
+</ul></section>
+{% endif %}
+<section class="timetable"><h2>Timetable</h2>
+{% if not days %}<div class="empty"><p>No classes this week.</p></div>{% endif %}
+{% for day, classes in days.items() %}
+<h3 class="timetable__day">{{ day }}</h3>
+<ul class="items">{% for s in classes %}<li class="item">
+  <div class="item__body"><h3>{{ ctx.when(s.start_utc).split(', ')[1] }} · {{ s.title }}</h3><p class="quiet">{{ s.with }}{% if s.room %} · {{ s.room }}{% endif %} · {% if s.full %}Full{% else %}{{ s.places_left }} {{ 'place' if s.places_left == 1 else 'places' }} left{% endif %}</p></div>
+  {% if s.booking_id %}<span class="badge">Booked</span>
+  {% elif s.full %}<span class="quiet">Full</span>
+  {% elif not s.open %}<span class="quiet">Closed</span>
+  {% else %}<a class="button button--small" href="{{ base }}/book/{{ s.id }}" aria-label="Book {{ s.title }}, {{ ctx.when(s.start_utc) }}">Book</a>{% endif %}
+</li>{% endfor %}</ul>
+{% endfor %}
+<p class="pager">{% if earlier %}<a href="{{ base }}/book?start={{ earlier }}">← Earlier</a>{% endif %} <a href="{{ base }}/book?start={{ later }}">Next week →</a></p>
+</section>
+{% endif %}
+{% endblock %}
