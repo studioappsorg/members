@@ -1,3 +1,3 @@
 """Members: memberships, courses and downloads for small businesses. Part of Studio Apps."""
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
