@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+
+- **Signing in on a computer or tablet.** On a screen 900px or wider, the sign-in pages (and any
+  page before signing in) were squeezed into the narrow column kept for the menu. They sit in the
+  middle of the page again, at every size.
+
 ## 0.12.0
 
 - **The member area on a name of your own.** Settings > Member area > Address: keep it on the

@@ -74,11 +74,12 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .tabs a[aria-current] { color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
 .is-in main { padding-bottom: 6.5rem; } .is-in .foot { padding-bottom: 6rem; }
 @media (min-width: 900px) {
-  .frame { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; gap: 1rem; padding: 0 1.2rem; }
+  /* Only with the tabs: signed out (sign-in, a link to open) the page sits in the middle. */
+  .frame--tabs { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; gap: 1rem; padding: 0 1.2rem; }
   .tabs { position: sticky; top: 1.4rem; align-self: start; display: flex; flex-direction: column; gap: .2rem; border: 0; background: none; padding: 1.4rem 0 0; }
   .tabs a { flex-direction: row; justify-content: flex-start; gap: .75rem; padding: 0 .9rem; font-size: 1rem; min-height: 46px; }
   .tabs a:hover { background: var(--surface); } .tabs a[aria-current] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-  .frame main { margin: 0; padding-bottom: 4rem; max-width: 960px; } .is-in .foot { padding-bottom: 2rem; }
+  .frame--tabs main { margin: 0; padding-bottom: 4rem; max-width: 960px; } .is-in .foot { padding-bottom: 2rem; }
 }
 
 /* Home */
