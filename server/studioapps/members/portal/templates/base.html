@@ -21,7 +21,7 @@
   <a class="brand" href="{{ base }}/">{% if look.logo_url %}<img src="{{ look.logo_url }}" alt="{{ business }}">{% else %}<span class="brand__mark" aria-hidden="true">{{ business[:1] }}</span><span>{{ business }}</span>{% endif %}</a>
   {% if member %}<a class="avatar" href="{{ base }}/account" aria-label="Your account">{{ ctx.initial }}</a>{% endif %}
 </header>
-<div class="frame">
+<div class="frame{% if member and ctx.tabs %} frame--tabs{% endif %}">
   {% if member and ctx.tabs %}
   <nav class="tabs" aria-label="Main">{% for label, path, name in ctx.tabs %}<a href="{{ base }}{{ path }}"{% if ctx.on(path) %} aria-current="page"{% endif %}>{{ icon(name) }}<span>{{ label }}</span></a>{% endfor %}</nav>
   {% endif %}
