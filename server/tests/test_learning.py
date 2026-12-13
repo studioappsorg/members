@@ -366,14 +366,14 @@ def test_the_dashboard_shows_only_what_applies(
     sign_in(client, settings)
     page = client.get("/my/").text
     assert "Welcome, Sam" in page and "Nothing here yet" in page
-    for title in ("My courses", "Next session", "Announcements", "My library", "My memberships", "My groups"):
+    for title in ("Your courses", "Next session", "What's new", "Your library", "Your membership"):
         assert title not in page
     c, s, book = course(), series(in_perth(days=1)), product("Handbook")
     for p in (c.product, s["product"], book):
         give(client, auth, sam, p)
     page = client.get("/my/").text
     assert all(
-        t in page for t in ("My courses", "Next session", "My library", "Evening class", "Handbook", "Foundations")
+        t in page for t in ("Your courses", "Next session", "Your library", "Evening class", "Handbook", "Foundations")
     )
     # The owner puts the library first and drops the courses.
     client.put(
@@ -381,7 +381,9 @@ def test_the_dashboard_shows_only_what_applies(
     )
     page = client.get("/my/").text
     assert (
-        "My courses" not in page and page.index("My library") < page.index("Next session") and "<strong>there" in page
+        "Your courses" not in page
+        and page.index("Your library") < page.index("Next session")
+        and "<strong>there" in page
     )
     assert client.put("/api/v1/settings/portal", json={"sections": ["nonsense"]}, headers=auth).status_code == 422
 

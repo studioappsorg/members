@@ -230,3 +230,47 @@ def test_letting_an_offer_go(app: TestClient, behind: Settings, bookings: Bookin
         "/members/my/waiting/wlt_1/decline", data={"csrf": "csrf-token"}, headers=me, follow_redirects=False
     )
     assert gone.headers["location"].endswith("waiting=declined") and bookings.waiting is None
+
+
+def test_a_class_studios_home_and_tabs(app: TestClient, behind: Settings, bookings: Bookings) -> None:
+    studio(app)
+    me = signed_in(app, behind)
+    app.post("/members/my/book/ses_1", data={"csrf": "csrf-token"}, headers=me)
+    home = app.get("/members/my/", headers=me).text
+    assert "Your next class" in home and "Vinyasa" in home and "with Priya" in home
+    assert "<strong>1</strong> class left" in home and 'class="ticks"' in home
+    assert "Free to cancel until 2 hours before" in home
+    tabs = re.findall(r'<nav class="tabs".*?</nav>', home, re.S)[0]
+    assert [t for t in re.findall(r"<span>(\w+)</span>", tabs)] == ["Home", "Book", "Library", "Account"]
+    assert 'href="/members/my/" aria-current="page"' in tabs
+    book = app.get("/members/my/book", headers=me).text
+    assert 'href="/members/my/book" aria-current="page"' in book
+
+
+def test_the_member_area_installs_as_an_app(app: TestClient, behind: Settings) -> None:
+    studio(app)
+    me = signed_in(app, behind)
+    page = app.get("/members/my/", headers=me).text
+    assert '<link rel="manifest" href="/members/my/manifest.webmanifest">' in page
+    made = app.get("/members/my/manifest.webmanifest", headers=visitor()).json()
+    assert made["start_url"] == "/members/my/" and made["scope"] == "/members/my/" and made["display"] == "standalone"
+    assert made["theme_color"].startswith("#") and {i["sizes"] for i in made["icons"]} == {"any", "192x192", "512x512"}
+    png = app.get("/members/my/icon-192.png", headers=visitor())
+    assert png.headers["content-type"] == "image/png" and png.content.startswith(b"\x89PNG")
+    assert app.get("/members/my/icon-77.png", headers=visitor()).status_code == 404
+    assert "<svg" in app.get("/members/my/icon.svg", headers=visitor()).text
+    worker = app.get("/members/my/sw.js", headers=visitor())
+    assert worker.headers["content-type"].startswith("text/javascript") and "caches.open" in worker.text
+    assert "You're offline" in app.get("/members/my/offline", headers=visitor()).text
+
+
+def test_a_shop_for_what_they_dont_have(app: TestClient, behind: Settings) -> None:
+    made = studio(app)
+    app.put(f"{API}/settings/business", json={"types": ["digital"]}, headers=made["owner"])
+    me = signed_in(app, behind)
+    home = app.get("/members/my/", headers=me).text
+    assert "You might like" in home and "5-class pack" in home and "/members/my/buy/5-class-pack" in home
+    tabs = re.findall(r'<nav class="tabs".*?</nav>', home, re.S)[0]
+    assert "Shop" in tabs and "Book" not in tabs
+    shop = app.get("/members/my/shop", headers=me).text
+    assert "5-class pack" in shop and "5 classes" in shop and "Get it" in shop

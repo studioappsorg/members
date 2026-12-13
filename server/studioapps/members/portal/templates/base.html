@@ -1,24 +1,32 @@
-<!doctype html>
+{% from "parts.html" import icon %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="{% block robots %}noindex{% endblock %}">
+  <meta name="theme-color" content="{{ look.accent }}">
   <title>{% block title %}{{ business }}{% endblock %}</title>
+  <link rel="manifest" href="{{ base }}/manifest.webmanifest">
+  <link rel="icon" href="{{ base }}/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ base }}/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="{{ business }}">
   <link rel="stylesheet" href="{{ base }}/static/portal.css">
   <style>:root { --accent: {{ look.accent }}; }</style>
   <script src="{{ base }}/static/portal.js" defer></script>
 </head>
-<body{% if member and not ctx.viewer %} data-zone="{{ member.timezone }}" data-base="{{ base }}" data-csrf="{{ csrf }}"{% endif %}>
+<body class="{{ 'is-in' if member else 'is-out' }}" data-base="{{ base }}"{% if member and not ctx.viewer %} data-zone="{{ member.timezone }}" data-csrf="{{ csrf }}"{% endif %}>
 <a class="skip" href="#main">Skip to the page</a>
 {% if ctx.viewer %}<p class="viewing" role="status">You're seeing what {{ member.name or member.email }} sees. Nothing can be changed here.</p>{% endif %}
 <header class="top">
-  <a class="top__name" href="{{ base }}/">{% if look.logo_url %}<img src="{{ look.logo_url }}" alt="{{ business }}">{% else %}{{ business }}{% endif %}</a>
-  {% if member %}
-  <nav aria-label="Main">{% block nav %}<a href="{{ base }}/">Home</a> {% if ctx.books %}<a href="{{ base }}/book">Book</a> {% endif %}<a href="{{ base }}/library">Library</a> <a href="{{ base }}/sessions">Sessions</a> <a href="{{ base }}/account">Account</a>{% endblock %}</nav>
-  {% endif %}
+  <a class="brand" href="{{ base }}/">{% if look.logo_url %}<img src="{{ look.logo_url }}" alt="{{ business }}">{% else %}<span class="brand__mark" aria-hidden="true">{{ business[:1] }}</span><span>{{ business }}</span>{% endif %}</a>
+  {% if member %}<a class="avatar" href="{{ base }}/account" aria-label="Your account">{{ ctx.initial }}</a>{% endif %}
 </header>
-<main id="main">{% block main %}{% endblock %}</main>
+<div class="frame">
+  {% if member and ctx.tabs %}
+  <nav class="tabs" aria-label="Main">{% for label, path, name in ctx.tabs %}<a href="{{ base }}{{ path }}"{% if ctx.on(path) %} aria-current="page"{% endif %}>{{ icon(name) }}<span>{{ label }}</span></a>{% endfor %}</nav>
+  {% endif %}
+  <main id="main">{% block main %}{% endblock %}</main>
+</div>
 <footer class="foot">
   {% if look.support_email %}<a href="mailto:{{ look.support_email }}">Contact us</a>{% endif %}
   {% if look.help_url %}<a href="{{ look.help_url }}">Help</a>{% endif %}
