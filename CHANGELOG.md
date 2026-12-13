@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+- **Waiting lists in the member area** (with Bookings 0.24.0): a full class with a waiting list
+  has Join waiting list. Members see their place in line and can leave. When a place comes free
+  and it's offered to them, it's at the top of the Book tab with its deadline: Take the place
+  holds a class from their pack and books it; No thanks passes it to the next person. The class
+  only comes from their pack if they take the place.
+
 ## 0.8.0
 
 - **Members book classes in the member area** (behind StudioHub 0.12.0, with Bookings 0.23.0): a

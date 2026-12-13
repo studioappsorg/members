@@ -30,12 +30,14 @@ class Bookings:
         self.asked: list[tuple[str, dict[str, Any]]] = []
         self.full = False
         self.late = False
+        self.waiting: dict[str, Any] | None = None
 
     def session(self, booked: str | None = None) -> dict[str, Any]:
         return {"id": "ses_1", "title": "Vinyasa", "start_utc": START, "end_utc": START, "with": "Priya",
                 "room": "Main studio", "places_left": 0 if self.full else 4, "full": self.full, "open": True,
                 "needs_credit": True, "credit_kind": "class", "credit_cost": 1, "booking_id": booked,
-                "description": "", "detail": "Vinyasa, Thu 18 Dec 9:30 am", "cutoff_minutes": 120}  # fmt: skip
+                "description": "", "detail": "Vinyasa, Thu 18 Dec 9:30 am", "cutoff_minutes": 120, "waitlist": True,
+                "waiting": self.waiting}  # fmt: skip
 
     def __call__(self, settings: Settings, account: str, app: str, name: str, body: dict[str, Any]) -> dict[str, Any]:
         assert account == "acme" and app == "bookings"
@@ -46,8 +48,35 @@ class Bookings:
         if name == "classes.upcoming":
             return {"days": {START[:10]: [self.session(booked)]}, "cutoff_minutes": 120}
         if name == "classes.mine":
+            waiting = (
+                [
+                    {
+                        **self.waiting,
+                        "title": "Vinyasa",
+                        "start_utc": START,
+                        "session_id": "ses_1",
+                        "needs_credit": True,
+                        "credit_kind": "class",
+                        "credit_cost": 1,
+                        "detail": "Vinyasa",
+                    }
+                ]
+                if self.waiting
+                else []
+            )
             return {"places": [{"booking_id": b, "title": "Vinyasa", "start_utc": START, "with": "Priya", "room": "",
-                                "credit": "held", "late": self.late} for b in self.places]}  # fmt: skip
+                                "credit": "held", "late": self.late} for b in self.places], "waiting": waiting}  # fmt: skip
+        if name == "classes.wait":
+            self.waiting = {"id": "wlt_1", "status": "waiting", "position": 1, "offer_until": None}
+            return self.waiting
+        if name == "classes.accept":
+            assert self.waiting and self.waiting["status"] == "offered"
+            self.places["bk_2"] = body
+            self.waiting = None
+            return {"booking_id": "bk_2"}
+        if name in ("classes.leave", "classes.decline"):
+            self.waiting = None
+            return {"status": "ok"}
         if name == "classes.book":
             if self.full:
                 raise hubanswers.AskError(409, {"title": "This session is full"})
@@ -171,3 +200,33 @@ def test_without_bookings_the_member_area_says_so(
     me = signed_in(app, behind)
     assert "Booking isn't open here yet" in app.get("/members/my/book", headers=me).text
     assert re.search(r"Booking isn.t open", app.get("/members/my/book/ses_1", headers=me).text)
+
+
+def test_a_member_waits_and_takes_an_offered_place(app: TestClient, behind: Settings, bookings: Bookings) -> None:
+    made = studio(app)
+    me = signed_in(app, behind)
+    bookings.full = True
+    page = app.get("/members/my/book", headers=me).text
+    assert "Join waiting list" in page and "/members/my/wait/ses_1" in page
+    joined = app.post("/members/my/wait/ses_1", data={"csrf": "csrf-token"}, headers=me, follow_redirects=False)
+    assert joined.headers["location"].endswith("waiting=yes")
+    page = app.get("/members/my/book", headers=me).text
+    assert "Waiting lists" in page and "number 1 in line" in page and "Waiting · number 1" in page
+    # A place comes free and is offered to her.
+    assert bookings.waiting is not None
+    bookings.waiting = {**bookings.waiting, "status": "offered", "offer_until": START}
+    page = app.get("/members/my/book", headers=me).text
+    assert "A place is yours: Vinyasa" in page and "Take the place" in page
+    took = app.post("/members/my/waiting/wlt_1/accept", data={"csrf": "csrf-token"}, headers=me, follow_redirects=False)
+    assert took.headers["location"].endswith("booked=bk_2")
+    assert bookings.places["bk_2"]["credit_ref"].startswith("mbk_") and left(app, made) == 1
+
+
+def test_letting_an_offer_go(app: TestClient, behind: Settings, bookings: Bookings) -> None:
+    studio(app)
+    me = signed_in(app, behind)
+    bookings.waiting = {"id": "wlt_1", "status": "offered", "position": None, "offer_until": START}
+    gone = app.post(
+        "/members/my/waiting/wlt_1/decline", data={"csrf": "csrf-token"}, headers=me, follow_redirects=False
+    )
+    assert gone.headers["location"].endswith("waiting=declined") and bookings.waiting is None
