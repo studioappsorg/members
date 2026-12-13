@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import Form
 from fastapi.responses import RedirectResponse, Response
 
-from .. import access, certificate, content, courses, events, mailout, sessions, storage
+from .. import access, certificate, content, courses, credits, events, mailout, sessions, storage
 from ..db import now, transaction
 from ..errors import ProblemError
 from ..ids import new_id
@@ -43,6 +43,7 @@ def dashboard(ctx: C) -> Response:
         news=announcements(ctx.conn, member["id"]),
         library=[h for h in active if h["product_id"] not in in_course][:4], more=len(active) > 4, anything=bool(active),
         memberships=[h for h in active if not h["permanent"]],
+        credit_lines=credits.for_member(ctx.conn, member["id"]),
         problem=any(h.get("subscription") == "problem" for h in held),
     )  # fmt: skip
 

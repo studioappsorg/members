@@ -477,3 +477,26 @@ def test_months_end_sensibly() -> None:
     assert billing.add_months(datetime(2026, 1, 31), 1) == datetime(2026, 2, 28)
     assert billing.add_months(datetime(2026, 12, 7), 1) == datetime(2027, 1, 7)
     assert billing.add_months(datetime(2028, 2, 29), 12) == datetime(2029, 2, 28)
+
+
+def test_each_paid_month_of_a_membership_gives_its_classes(
+    client: TestClient, settings: Settings, auth: dict[str, str], stripe: PretendStripe, price: Any
+) -> None:
+    p = price("8 a month", kind="recurring", amount=12900, interval="month", type="membership")
+    client.patch(f"/api/v1/products/{p['product_id']}", json={"credits": 8}, headers=auth)
+    stripe.subscribed(p)
+    stripe.invoice(p, 30)
+    sam = client.get("/api/v1/members?q=sam@example.com", headers=auth).json()["data"][0]["id"]
+
+    def left() -> int:
+        got = client.get(f"/api/v1/members/{sam}/credits", headers=auth).json()["balance"]
+        return int(got[0]["available"]) if got else 0
+
+    assert left() == 8
+    client.post(f"/api/v1/members/{sam}/credits", json={"change": -3, "note": "Used three"}, headers=auth)
+    assert left() == 5
+    stripe.invoice(p, 61)  # the next month: what's left of this one ends when it starts, 8 more for it
+    got = client.get(f"/api/v1/members/{sam}/credits", headers=auth).json()
+    batches = [h for h in got["history"] if h["action"] == "batch"]
+    assert len(batches) == 2 and all(b["change"] == 8 for b in batches)
+    assert left() == 5  # the new month hasn't started yet

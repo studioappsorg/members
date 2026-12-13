@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import access, audit
+from .. import access, audit, credits
 from ..accounts import token_hash
 from ..db import now, transaction
 from ..deps import Db, MainDb, Paging, ReadKey, WriteKey, place_of
@@ -96,6 +96,7 @@ def detail(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
     return {
         **view(row),
         "access": access.holdings(conn, row["id"]),
+        "credits": credits.balance(conn, row["id"]),
         "history": access.history(conn, row["id"]),
         "audit": audit.history(conn, "member", row["id"], 50),
     }
@@ -221,6 +222,55 @@ def change(member_id: str, product_id: str, body: ChangeIn, conn: Db, who: Write
     if body.cancel_billing:
         billing.cancel_due(conn)
     return detail(conn, row)
+
+
+class CreditsIn(Strict):
+    kind: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,29}$")] = "class"
+    change: Annotated[int, Field(ge=-1000, le=1000)]
+    """More than 0 gives that many (a new batch); less than 0 takes from what they have."""
+    note: Annotated[str, Field(min_length=1, max_length=300)]
+    """Why. Members see it in their history."""
+    until: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
+    """Given credits last until the end of this day. None: they don't run out."""
+
+
+class RestoreIn(Strict):
+    ref: Annotated[str, Field(min_length=1, max_length=200)]
+    note: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+@router.get("/{member_id}/credits", summary="A member's credits: what they have, and every change")
+def read_credits(member_id: str, conn: Db, _: ReadKey) -> dict[str, Any]:
+    get_member(conn, member_id)
+    return {"balance": credits.balance(conn, member_id), "history": credits.history(conn, member_id)}
+
+
+@router.post("/{member_id}/credits", summary="Give or take credits by hand")
+def adjust_credits(member_id: str, body: CreditsIn, conn: Db, who: WriteKey) -> dict[str, Any]:
+    if body.change == 0:
+        raise ProblemError(422, "no-change", "Give or take at least one")
+    with transaction(conn):
+        get_member(conn, member_id)
+        until = access.end_of_day(conn, body.until) if body.until else None
+        credits.adjust(conn, member_id, body.kind, body.change, body.note, who, until)
+        audit.record(
+            conn, who, "member", member_id, "credits", {"kind": body.kind, "change": body.change, "note": body.note}
+        )
+    return {"balance": credits.balance(conn, member_id), "history": credits.history(conn, member_id)}
+
+
+@router.post("/{member_id}/credits/restore", summary="Give back credits a booking used")
+def restore_credits(member_id: str, body: RestoreIn, conn: Db, who: WriteKey) -> dict[str, Any]:
+    with transaction(conn):
+        get_member(conn, member_id)
+        if not conn.execute(
+            "SELECT 1 FROM credit_moves WHERE ref = ? AND member_id = ?", (body.ref, member_id)
+        ).fetchone():
+            raise not_found("Booking", body.ref)
+        if not credits.restore(conn, body.ref, body.note, who):
+            raise ProblemError(409, "nothing-used", "That booking hasn't used any credits")
+        audit.record(conn, who, "member", member_id, "credits restored", {"ref": body.ref, "note": body.note})
+    return {"balance": credits.balance(conn, member_id), "history": credits.history(conn, member_id)}
 
 
 @router.post("/{member_id}/view-as", summary="A link to see the member area as they do")

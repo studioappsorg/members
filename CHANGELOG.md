@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+- **Credits.** A product can let buyers book classes: a number of classes for each purchase, or
+  as many as they like (product Details > For booking). The Class pack, Membership with classes,
+  Intro offer and Unlimited membership templates start with 10, 8, 3 and unlimited.
+- **They last as long as the purchase.** A pack's classes end when the pack does. A membership
+  paid each month gives that month's classes on each payment, and the last month's leftovers end
+  when the new month starts. A refunded or removed purchase takes its classes with it.
+- **A ledger of every change:** given, booked (held), used, given back for a cancel in time, given
+  back by staff, and given or taken by hand. Bookings will hold, use and give back classes through
+  StudioHub next; booking takes the soonest-ending ones first.
+- **Staff** see a member's classes and every change on the member's new Credits tab, give or take
+  some with a reason (and an optional use-by date), and give back ones a late cancel used.
+  `GET`/`POST /api/v1/members/{id}/credits`, `POST /api/v1/members/{id}/credits/restore`.
+- **Members** see "6 classes left · Use by 14 Feb" on their home and in their library.
+- **Demo:** sample products can give classes (`credits`, `credits_unlimited`), and the sample
+  purchases give them.
+
 ## 0.6.0
 
 - **What you sell.** Owners tick what the business sells: Classes and sessions, Digital products,

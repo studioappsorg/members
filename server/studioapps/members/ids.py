@@ -33,6 +33,8 @@ PREFIXES: Final = {
     "announcement": "ann",
     "certificate": "crt",
     "delivery": "dlv",
+    "credit_batch": "crb",
+    "credit_move": "crm",
     "webhook": "whk",
     "service_token": "svc",
 }

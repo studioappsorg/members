@@ -54,6 +54,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "about": "A number of classes, used within a time. Paid once.",
         "example": "10-class pack",
         "type": "membership",
+        "credits": 10,
         "price": {"kind": "one_off", "access_days": 90},
     },
     {
@@ -63,6 +64,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "about": "A number of classes each month. Renews monthly.",
         "example": "8 classes a month",
         "type": "membership",
+        "credits": 8,
         "price": {"kind": "recurring", "interval": "month"},
     },
     {
@@ -72,6 +74,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "about": "As many classes as they like. Renews monthly.",
         "example": "Unlimited monthly",
         "type": "membership",
+        "credits": "unlimited",
         "price": {"kind": "recurring", "interval": "month"},
     },
     {
@@ -81,6 +84,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "about": "A few classes for new people, used within two weeks.",
         "example": "Intro: 3 classes",
         "type": "membership",
+        "credits": 3,
         "price": {"kind": "one_off", "access_days": 14},
     },
     {

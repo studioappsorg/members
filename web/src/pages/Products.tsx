@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import { currency } from '../accountSettings';
 import { api, type Business, type Price, type PriceKind, type Product, type ProductType, type Template } from '../api';
 import { makeFromTemplate, TemplateFields, TemplatePicker } from '../business';
+import { CreditFields } from '../credits';
 import { ask, FormBox } from '../box';
 import { Pack } from '../packs';
 import { Opens } from '../opens';
@@ -111,10 +112,11 @@ function ProductBody({ product, reload }: { product: Product; reload: () => void
 
 function Details({ product, onSaved }: { product: Product; onSaved: () => void }) {
   const [v, setV] = useState({ name: product.name, type: product.type, slug: product.slug, summary: product.summary, description: product.description, image_url: product.image_url,
-    maker_url: product.maker_url, max_downloads: product.max_downloads, download_days: product.download_days });
+    maker_url: product.maker_url, max_downloads: product.max_downloads, download_days: product.download_days,
+    credits: product.credits, credits_unlimited: product.credits_unlimited, credit_kind: product.credit_kind });
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<typeof v>) => { setV({ ...v, ...patch }); setSaved(false); };
-  const { busy, error, onSubmit } = useSubmit(async () => { await api(`/products/${product.id}`, 'PATCH', { ...v, max_downloads: v.max_downloads ?? 0, download_days: v.download_days ?? 0 }); setSaved(true); onSaved(); });
+  const { busy, error, onSubmit } = useSubmit(async () => { await api(`/products/${product.id}`, 'PATCH', { ...v, max_downloads: v.max_downloads ?? 0, download_days: v.download_days ?? 0, credits: v.credits ?? 0, credit_kind: v.credit_kind || 'class' }); setSaved(true); onSaved(); });
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       {error && <Notice tone="error">{error}</Notice>}
@@ -127,6 +129,8 @@ function Details({ product, onSaved }: { product: Product; onSaved: () => void }
         <Field label="Picture address" type="url" value={v.image_url} onValue={(image_url) => set({ image_url })} placeholder="https://…" />
         <TextArea label="Description" rows={2} value={v.description} onValue={(description) => set({ description })} placeholder="Markdown works." />
       </div>
+      <h3>For booking</h3>
+      <CreditFields credits={v.credits} unlimited={v.credits_unlimited} kind={v.credit_kind} onChange={(c) => set(c)} />
       <div class="columns"><details><summary>Made to order</summary>
         <Field label="Address of the app that makes it" type="url" value={v.maker_url} onValue={(maker_url) => set({ maker_url })} hint="It's sent each order, and delivers the finished file. Leave blank for ordinary products." />
       </details>

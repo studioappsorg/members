@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parts.html" import credit_cards %}
 {% block title %}Your library · {{ business }}{% endblock %}
 {% macro holding(h, line, open=true) %}
 <li class="item">
@@ -12,7 +13,8 @@
 {%- endmacro %}
 {% block main %}
 <h1>Your library</h1>
-{% if not memberships and not purchases and not reports %}
+{% if credit_lines %}{{ credit_cards(credit_lines, ctx) }}{% endif %}
+{% if not memberships and not purchases and not reports and not credit_lines %}
 <div class="empty"><h2>Nothing here yet</h2><p>Anything you buy or are given will be here.</p></div>
 {% endif %}
 {% if memberships %}<section><h2>Your memberships</h2><ul class="items">{% for h in memberships %}{{ holding(h, status(h)) }}{% endfor %}</ul></section>{% endif %}

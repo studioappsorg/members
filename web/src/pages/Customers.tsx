@@ -9,6 +9,7 @@ import { useTitle } from '../hooks';
 import { OrderList } from '../orders';
 import { Link, navigate, rowLink } from '../router';
 import { Tabs } from '../tabs';
+import { MemberCredits } from '../credits';
 import { Button, Checkbox, count, describe, EmptyState, Field, formatDate, Loading, type Loaded, Notice, PageHeader, Select, TextArea, useDebounced, useLoad, useSubmit } from '../ui';
 
 function useProducts(): Product[] {
@@ -130,6 +131,7 @@ function Body({ m, reload }: { m: CustomerDetail; reload: () => void }) {
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Tabs label={m.name || m.email} tabs={[
         ['access', 'Access', () => <Access m={m} reload={reload} act={act} />],
+        ['credits', 'Credits', () => <MemberCredits memberId={m.id} />],
         ['details', 'Details', () => <Details key={m.id} m={m} onSaved={reload} />],
         ['payments', 'Payments', () => <Payments m={m} reload={reload} />],
         ['certificates', 'Certificates', () => <Certificates m={m} />],

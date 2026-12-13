@@ -21,7 +21,7 @@ import sqlite3
 from typing import Any
 from xml.sax.saxutils import escape
 
-from . import storage
+from . import credits, storage
 from .config import Place
 from .db import now
 from .ids import new_id
@@ -165,11 +165,12 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
     for n, p in enumerate(records.get("products", [])):
         product_id = new_id("product")
         conn.execute(
-            "INSERT INTO products (id, name, slug, type, template, summary, description, status, created_at,"
-            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'live', ?, ?)",
+            "INSERT INTO products (id, name, slug, type, template, summary, description, status, credits,"
+            " credits_unlimited, credit_kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'live', ?, ?, ?, ?, ?)",
             (product_id, p["name"], p["slug"], p.get("type", "membership"),
              p.get("template", "") if p.get("template", "") in business.TEMPLATE_KEYS else "", p.get("summary", ""),
-             p.get("description", ""), stamp, stamp),
+             p.get("description", ""), int(p["credits"]) if p.get("credits") else None,
+             int(bool(p.get("credits_unlimited"))), str(p.get("credit_kind") or "class"), stamp, stamp),
         )  # fmt: skip
         price = p.get("price") or {"kind": "free"}
         conn.execute(
@@ -260,6 +261,7 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
             (grant_id, buyer, bought, paid, ends, order_id, "Renewal" if o.get("renewal") else "",
              int(ended), paid),
         )  # fmt: skip
+        credits.for_grant(conn, grant_id)
         what = f"Bought the {names.get(o['product'], 'pack')}" + (" (a renewal)" if o.get("renewal") else "")
         conn.execute(
             "INSERT INTO grant_events (id, grant_id, member_id, product_id, action, detail, by_name, at)"

@@ -33,7 +33,7 @@ from typing import Annotated, Any
 import httpx
 from pydantic import Field
 
-from . import access, clock, events, portal
+from . import access, clock, credits, events, portal
 from .api.members import find_or_create
 from .api.settings import get_group
 from .config import Settings
@@ -562,6 +562,8 @@ def _invoice_paid(at: Place, invoice: dict[str, Any]) -> None:
     grant = conn.execute("SELECT * FROM grants WHERE id = ?", (grant_id,)).fetchone()
     if grant["removed_by"] in ("refund", "dispute"):  # refunded before, and now they've paid again
         grant_id = access.give(conn, sub["member_id"], sub["product_id"], "stripe", until)
+    elif payments > 1 and amount and until > sub["paid_until"]:  # another paid period: its credits
+        credits.for_period(conn, grant_id, sub["paid_until"], until)
     done = sub["of_payments"] is not None and payments >= sub["of_payments"]
     status = "completed" if done else ("ending" if sub["status"] == "ending" else "active")
     conn.execute(
