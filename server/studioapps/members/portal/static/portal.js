@@ -15,7 +15,7 @@ if (matchMedia('(min-width: 900px)').matches) document.querySelectorAll('details
 
 // The member area as an app: kept for quick starts, and installable where the browser offers it.
 (function () {
-  if (!('serviceWorker' in navigator) || !document.body.dataset.base) return;
+  if (!('serviceWorker' in navigator) || document.body.dataset.base === undefined) return;
   var base = document.body.dataset.base;
   navigator.serviceWorker.register(base + '/sw.js', { scope: base + '/' }).then(function (reg) {
     // Signed out: forget the pages kept for whoever was signed in.

@@ -178,6 +178,66 @@ def put_portal(body: Portal, conn: Db, _: OwnerKey) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Where the member area is: the hub's address, or a name of the business's own (address.py)
+
+
+class AddressIn(Strict):
+    host: Annotated[str, Field(min_length=4, max_length=253)]
+
+
+def _address_view(request: Request, conn: sqlite3.Connection, saved: dict[str, Any]) -> dict[str, Any]:
+    from ..deps import place_of
+    from ..portal import home_url
+
+    settings: Settings = request.app.state.settings
+    where = place_of(request)
+    return {
+        **saved,
+        "url": home_url(settings, where),
+        "hub_url": home_url(settings, where, own=False),
+        "can_choose": settings.hub,
+    }
+
+
+def _hub_account(request: Request) -> str:
+    from ..deps import place_of
+    from ..tenancy import hub_name
+
+    return hub_name(request.app.state.settings, place_of(request).account_id)
+
+
+@router.get("/address", summary="Where the member area is: the hub's address or a name of its own")
+def read_address(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
+    from .. import address
+
+    return _address_view(request, conn, address.read(conn))
+
+
+@router.put("/address", summary="Put the member area on a name of the business's own")
+def put_address(body: AddressIn, request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    """StudioHub checks the DNS, then serves the name and gets its certificate (status `waiting`,
+    `certificate`, then `live`). Until it's live, links keep using the hub's address."""
+    from .. import address
+
+    saved = address.choose(request.app.state.settings, conn, _hub_account(request), body.host)
+    return _address_view(request, conn, saved)
+
+
+@router.post("/address/check", summary="Ask StudioHub to check the name again now")
+def check_address(request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    from .. import address
+
+    return _address_view(request, conn, address.check(request.app.state.settings, conn, _hub_account(request)))
+
+
+@router.delete("/address", summary="Put the member area back on the hub's address")
+def delete_address(request: Request, conn: Db, _: OwnerKey) -> dict[str, Any]:
+    from .. import address
+
+    return _address_view(request, conn, address.drop(request.app.state.settings, conn, _hub_account(request)))
+
+
+# ---------------------------------------------------------------------------
 # Email sending (SMTP)
 
 

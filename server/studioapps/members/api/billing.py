@@ -172,7 +172,7 @@ def shown(request: Request, conn: sqlite3.Connection) -> dict[str, Any]:
         "connected": bool(s.connected_id) if billing.platform_key() else bool(s.secret_key), "test_mode": "_test_" in (billing.platform_key() or s.secret_key), "business": s.business,
         "webhook_set": bool(s.webhook_secret or billing.platform_key()), "heard_at": s.heard_at, "grace_days": s.grace_days,
         "ask_terms": s.ask_terms, "version": billing.VERSION, "hosted": bool(billing.platform_key()), "can_charge": s.can_charge, "events": billing.HEARS,
-        "webhook_url": f"{home_url(request.app.state.settings, place_of(request))}/stripe/webhook",
+        "webhook_url": f"{home_url(request.app.state.settings, place_of(request), own=False)}/stripe/webhook",
     }  # fmt: skip
 
 
@@ -225,7 +225,7 @@ class PayPalIn(Strict):
 def _paypal_hook(request: Request) -> str:
     from ..portal import home_url
 
-    return f"{home_url(request.app.state.settings, place_of(request))}/paypal/webhook"
+    return f"{home_url(request.app.state.settings, place_of(request), own=False)}/paypal/webhook"
 
 
 def paypal_shown(conn: sqlite3.Connection) -> dict[str, Any]:
