@@ -28,7 +28,7 @@ from jinja2 import Environment, PackageLoader
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-from .. import access, clock, content, mailout, tenancy
+from .. import access, address, clock, content, mailout, tenancy
 from ..accounts import token_hash
 from ..api.settings import Portal, general, portal_settings
 from ..config import Place, Settings
@@ -69,13 +69,32 @@ def money(amount: int, currency: str) -> str:
     return f"{figure} {currency.upper()}"
 
 
-def home_url(settings: Settings, where: Place) -> str:
-    """The member area's public address, with no / at the end."""
+def home_url(settings: Settings, where: Place, own: bool = True) -> str:
+    """The member area's public address, with no / at the end: its own name once that's live
+    (address.py), unless `own` is False (payment webhooks, which stay at the hub's address)."""
     if not settings.hub:
         first = tenancy.places(settings)
         if first and first[0].account_id == where.account_id:
             return f"{settings.app_url}my"
+    elif own and where.database_path.exists():
+        conn = connect(where.database_path)
+        try:
+            host = address.live_host(conn)
+        except sqlite3.OperationalError:  # before the account's database is made
+            host = ""
+        finally:
+            conn.close()
+        if host:
+            return f"https://{host}"
     return where.public_base
+
+
+class Moved(Exception):
+    """A member area page opened at the hub's address once it has a name of its own."""
+
+    def __init__(self, url: str) -> None:
+        super().__init__(url)
+        self.url = url
 
 
 class SignInNeeded(Exception):
@@ -83,8 +102,14 @@ class SignInNeeded(Exception):
 
 
 class Ctx:
-    def __init__(self, request: Request, main: sqlite3.Connection, conn: sqlite3.Connection, where: Place, base: str):
+    def __init__(
+        self, request: Request, main: sqlite3.Connection, conn: sqlite3.Connection, where: Place, base: str,
+        inside: str | None = None,
+    ):  # fmt: skip
         self.request, self.main, self.conn, self.where, self.base = request, main, conn, where, base
+        self.inside = base if inside is None else inside
+        """The member area's path as the app sees it ("/members/my"). Links use `base`: the same,
+        except on the area's own name, where it's "" (the name's / is the area's /)."""
         self.settings: Settings = request.app.state.settings
         self.business: str = tenancy.get(main, where.account_id)["name"] or "Members"
         self.look: Portal = portal_settings(conn)
@@ -175,7 +200,7 @@ class Ctx:
     def here(self) -> str:
         """This page's path inside the member area ("/", "/book/…")."""
         path = self.request.url.path
-        return path[len(self.base) :] or "/" if path.startswith(self.base) else path
+        return path[len(self.inside) :] or "/" if path.startswith(self.inside) else path
 
     def on(self, path: str) -> bool:
         return self.here == "/" if path == "/" else self.here == path or self.here.startswith(path + "/")
@@ -220,7 +245,8 @@ def member_zone(conn: sqlite3.Connection, member: sqlite3.Row | None) -> ZoneInf
     return clock.zone(conn)
 
 
-def _which(request: Request, main: sqlite3.Connection, settings: Settings) -> tuple[Place, str]:
+def _which(request: Request, main: sqlite3.Connection, settings: Settings) -> tuple[Place, str, str]:
+    """Whose member area, the path links start with, and the path the app sees."""
     named = request.path_params.get("account_id")
     if settings.hub:
         from ..hub import current_account_id
@@ -237,19 +263,43 @@ def _which(request: Request, main: sqlite3.Connection, settings: Settings) -> tu
             raise ProblemError(404, "not-found", "Nothing here yet", "This site is still being set up.")
         account_id, base = first[0].account_id, f"{settings.prefix}/my"
     tenancy.check_open(main, account_id)
-    return tenancy.place(settings, account_id), base
+    where, inside = tenancy.place(settings, account_id), base
+    if settings.hub:
+        # On the area's own name (the hub's app addresses), its / is the area's /.
+        if request.headers.get("x-studio-address"):
+            base = ""
+        elif request.method in ("GET", "HEAD"):
+            moved_to = _moved(where, request, inside)
+            if moved_to:
+                raise Moved(moved_to)
+    return where, base, inside
+
+
+def _moved(where: Place, request: Request, inside: str) -> str:
+    """Where a page opened at the hub's address is now, once the area has a live name of its own."""
+    conn = connect(where.database_path)
+    try:
+        host = address.live_host(conn)
+    finally:
+        conn.close()
+    if not host:
+        return ""
+    rest = request.url.path.removeprefix(inside) or "/"
+    query = f"?{request.url.query}" if request.url.query else ""
+    return f"https://{host}{rest}{query}"
 
 
 def open_ctx(request: Request) -> Iterator[Ctx]:
     settings: Settings = request.app.state.settings
     request.state.portal = settings.prefix + "/my"
+    request.state.inside = request.state.portal
     main = connect(settings.database_path)
     try:
-        where, base = _which(request, main, settings)
-        request.state.portal = base
+        where, base, inside = _which(request, main, settings)
+        request.state.portal, request.state.inside = base, inside
         conn = connect(where.database_path)
         try:
-            yield Ctx(request, main, conn, where, base)
+            yield Ctx(request, main, conn, where, base, inside)
         finally:
             conn.close()
     finally:
@@ -273,8 +323,13 @@ def install(app: FastAPI, prefix: str) -> None:
 
     @app.exception_handler(SignInNeeded)
     async def _sign_in(request: Request, exc: SignInNeeded) -> Response:
-        back = request.url.path if request.method == "GET" else ""
-        return RedirectResponse(f"{request.state.portal}/signin" + (f"?next={quote(back)}" if back else ""), 303)
+        base, inside = request.state.portal, request.state.inside
+        back = base + request.url.path.removeprefix(inside) if request.method == "GET" else ""
+        return RedirectResponse(f"{base}/signin" + (f"?next={quote(back)}" if back else ""), 303)
+
+    @app.exception_handler(Moved)
+    async def _moved_on(request: Request, exc: Moved) -> Response:
+        return RedirectResponse(exc.url, 308)
 
 
 # ---------------------------------------------------------------------------
@@ -385,7 +440,7 @@ def start_session(ctx: Ctx, member_id: str, to: str, tz: str = "", viewer: str =
         to = ctx.base + "/"
     response = RedirectResponse(to, 303)
     response.set_cookie(
-        COOKIE, token, max_age=int(life.total_seconds()), path=ctx.base, httponly=True, samesite="lax",
+        COOKIE, token, max_age=int(life.total_seconds()), path=ctx.base or "/", httponly=True, samesite="lax",
         secure=ctx.settings.secure_cookies,
     )  # fmt: skip
     return response

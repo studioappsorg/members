@@ -93,6 +93,8 @@ MANIFEST: dict[str, Any] = {
     # What other apps may ask it straight away, through the hub (hubanswers.py): Bookings and
     # members' classes.
     "answers": ANSWERS,
+    # The member area may have a name of the business's own (address.py; hub 0.13.0).
+    "addresses": [{"name": "members", "summary": "The member area", "root": "/my/", "paths": []}],
     # Figures for StudioHub's Home (design §7).
     "stats": [
         {"id": "members", "label": "Members", "format": "number", "link": f"/{SLUG}/members"},
@@ -812,6 +814,22 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         conn = connect(where.database_path)
         try:
             return hubanswers.answer(conn, question, body, str(claims.get("from") or ""), home_url(settings, where))
+        finally:
+            conn.close()
+
+    @router.put("/accounts/{name}/addresses", dependencies=signed)
+    def addresses(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        """The hub telling us the account's names have changed (address.py)."""
+        from . import address
+
+        account_id = _known_account(settings, name)
+        listed = body.get("addresses")
+        if not isinstance(listed, list):
+            raise ProblemError(422, "bad-addresses", "addresses must be a list")
+        conn = connect(tenancy.place(settings, account_id).database_path)
+        try:
+            address.heard(conn, [a for a in listed if isinstance(a, dict)])
+            return address.read(conn)
         finally:
             conn.close()
 

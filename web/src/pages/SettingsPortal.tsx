@@ -50,3 +50,64 @@ function Form({ initial, part }: { initial: PortalSettings; part: 'look' | 'dash
     </form>
   );
 }
+
+interface MemberAddress {
+  host: string;
+  status: '' | 'waiting' | 'certificate' | 'live' | 'problem';
+  detail: string;
+  record: { type: string; name: string; value: string } | null;
+  url: string;
+  hub_url: string;
+  can_choose: boolean;
+}
+
+const STATE: Record<string, string> = {
+  waiting: 'Waiting for the DNS record',
+  certificate: 'Getting a certificate. This usually takes a minute or two.',
+  live: 'Live',
+  problem: 'There is a problem',
+};
+
+/** Where the member area is: StudioHub's address, or a name of the business's own. */
+export function AddressCard() {
+  const [result, reload] = useLoad(() => api<MemberAddress>('/settings/address'));
+  return <Loading result={result}>{() => result.state === 'ready' && <AddressForm initial={result.data} reload={reload} />}</Loading>;
+}
+
+function AddressForm({ initial, reload }: { initial: MemberAddress; reload: () => void }) {
+  const [a, setA] = useState(initial);
+  const [own, setOwn] = useState(Boolean(initial.host));
+  const [host, setHost] = useState(initial.host);
+  const save = useSubmit(async () => { setA(await api<MemberAddress>('/settings/address', 'PUT', { host })); });
+  const check = useSubmit(async () => { setA(await api<MemberAddress>('/settings/address/check', 'POST')); });
+  const drop = useSubmit(async () => { setA(await api<MemberAddress>('/settings/address', 'DELETE')); setOwn(false); setHost(''); reload(); });
+  const error = save.error || check.error || drop.error;
+  return (
+    <div class="card form-card">
+      <h2>Where the member area is</h2>
+      <p class="muted small">Members go to <CopyText text={`${a.url}/`} /></p>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!a.can_choose && <p class="muted">A name of your own for the member area comes with StudioHub.</p>}
+      {a.can_choose && <>
+        <label class="field radio-row"><input type="radio" name="where" checked={!own} onChange={() => setOwn(false)} /> <span>On your StudioHub address: <code>{a.hub_url}/</code></span></label>
+        <label class="field radio-row"><input type="radio" name="where" checked={own} onChange={() => setOwn(true)} /> <span>On a name of its own, like <code>members.yourbusiness.com</code></span></label>
+        {own && <form class="stack" onSubmit={save.onSubmit}>
+          <Field label="Name" value={host} onValue={setHost} placeholder="members.yourbusiness.com" hint="A name on your own domain. The installed app on members' phones shows it." />
+          <div><Button type="submit" variant="primary" busy={save.busy}>{a.host && a.host === host.trim().toLowerCase() ? 'Save' : 'Use this name'}</Button></div>
+        </form>}
+        {a.host && <>
+          <Notice tone={a.status === 'live' ? 'success' : a.status === 'problem' ? 'error' : 'info'}>
+            <strong>{a.host}</strong>: {STATE[a.status] ?? a.status}
+            {a.status !== 'live' && a.detail && <div class="small">{a.detail}</div>}
+            {a.status === 'waiting' && a.record && <p class="small">Add this record where your domain's DNS is kept: <strong>{a.record.type}</strong> · name <code>{a.record.name}</code> · value <code>{a.record.value}</code>. StudioHub checks every few minutes.</p>}
+            {a.status === 'live' && <p class="small">Links in emails use it, and the old address sends people on to it.</p>}
+          </Notice>
+          <span class="row-actions">
+            {a.status !== 'live' && <Button busy={check.busy} onClick={() => check.onSubmit(new Event("click"))}>Check now</Button>}
+            {!own && <Button busy={drop.busy} onClick={() => drop.onSubmit(new Event("click"))}>Go back to the StudioHub address</Button>}
+          </span>
+        </>}
+      </>}
+    </div>
+  );
+}

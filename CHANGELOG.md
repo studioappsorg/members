@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0
+
+- **The member area on a name of your own.** Settings > Member area > Address: keep it on the
+  StudioHub address (`studio.yourbusiness.com/members/my`), or put it on a name like
+  `members.yourbusiness.com`. Members asks StudioHub (0.13.0 or later) for the name; StudioHub
+  shows the DNS record to add, checks it every few minutes, then serves the name and gets its
+  certificate. Once it's live:
+  - every link Members sends uses it, and so do Bookings' links to buy a pack;
+  - pages opened at the old address go on to the same page on the new name, so links already
+    sent keep working;
+  - the installed app on members' phones is the new name.
+  Payment webhooks stay at the StudioHub address. Going back is one button.
 ## 0.11.0
 
 - **The demo loads classes members have booked.** Demo's `class_bookings` say which class each

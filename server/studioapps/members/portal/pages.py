@@ -138,7 +138,7 @@ def signout(ctx: C, csrf: Csrf = "") -> Response:
             token = ctx.request.cookies.get(COOKIE, "")
             ctx.conn.execute("DELETE FROM member_sessions WHERE token_hash = ?", (token_hash(token),))
     response = ctx.go("/signin")
-    response.delete_cookie(COOKIE, path=ctx.base)
+    response.delete_cookie(COOKIE, path=ctx.base or "/")
     return response
 
 
