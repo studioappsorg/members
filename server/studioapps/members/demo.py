@@ -32,7 +32,7 @@ CODE_KEY = "demo_signin_code"
 
 DATA_TABLES = (
     # Children before parents. Settings (but the code), users and the business's setup stay.
-    "downloads", "item_files", "file_versions", "files", "items", "unlocks", "collections", "grant_events", "grants",
+    "credit_moves", "credit_batches", "downloads", "item_files", "file_versions", "files", "items", "unlocks", "collections", "grant_events", "grants",
     "orders", "subscriptions", "member_codes", "member_links", "member_sessions", "certificates", "attendance",
     "step_done", "lesson_seen", "questions", "dismissals", "members", "includes", "prices", "products",
     "hub_events", "hub_actions", "outgoing", "mail_queue", "audit_log",
@@ -240,6 +240,7 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
     counts["members"] = len(records.get("members", []))
 
     names = {p["key"]: p["name"] for p in records.get("products", [])}
+    batches: dict[str, str] = {}
     for o in records.get("orders", []):
         buyer, bought = ids.get(o["member"]), ids.get(o["product"])
         if buyer is None or bought is None:
@@ -261,7 +262,9 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
             (grant_id, buyer, bought, paid, ends, order_id, "Renewal" if o.get("renewal") else "",
              int(ended), paid),
         )  # fmt: skip
-        credits.for_grant(conn, grant_id)
+        batch = credits.for_grant(conn, grant_id)
+        if batch is not None:
+            batches[o["key"]] = batch
         what = f"Bought the {names.get(o['product'], 'pack')}" + (" (a renewal)" if o.get("renewal") else "")
         conn.execute(
             "INSERT INTO grant_events (id, grant_id, member_id, product_id, action, detail, by_name, at)"
@@ -276,6 +279,7 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
             )
         ids[o["key"]] = order_id
     counts["orders"] = len(records.get("orders", []))
+    counts["class_bookings"] = _classes(conn, records, ids, batches, warnings)
 
     downloaded = 0
     for d in records.get("downloads", []):
@@ -300,3 +304,58 @@ def load(conn: sqlite3.Connection, where: Place, doc: dict[str, Any]) -> dict[st
             (CODE_KEY, json.dumps(code), stamp),
         )
     return {"ids": ids, "counts": counts, "warnings": warnings[:50]}
+
+
+def _move(conn: sqlite3.Connection, batch: str, member: str, action: str, change: int, ref: str, detail: str,
+          at: str, by: str = "Bookings") -> None:  # fmt: skip
+    conn.execute(
+        "INSERT INTO credit_moves (id, batch_id, member_id, action, change, ref, detail, by_name, at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (new_id("credit_move"), batch, member, action, change, ref, detail, by, at),
+    )
+
+
+def _classes(
+    conn: sqlite3.Connection, records: dict[str, Any], ids: dict[str, str], batches: dict[str, str],
+    warnings: list[str],
+) -> int:  # fmt: skip
+    """The classes each pack has paid for: Bookings' places (by `ref`, the same as Bookings'
+    `credit_ref`) held, used or given back, and, for each order, any classes used before the
+    bookings in the sample (`used` on the order counts them all)."""
+    spent: dict[str, int] = {}
+    made = 0
+    for b in records.get("class_bookings", []):
+        member, batch = ids.get(b["member"]), batches.get(b.get("order") or "")
+        if member is not None and batch is None:  # unlimited: the batch that covers the class
+            row = conn.execute(
+                "SELECT id FROM credit_batches WHERE member_id = ? AND total IS NULL AND removed_at IS NULL"
+                " AND starts_at <= ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY starts_at LIMIT 1",
+                (member, _ms(b["at"]), _ms(b["at"])),
+            ).fetchone()
+            batch = row["id"] if row else None
+        if member is None or batch is None:
+            warnings.append(f"Skipped class booking {b['ref']}: no member or pack")
+            continue
+        unlimited = conn.execute("SELECT total IS NULL FROM credit_batches WHERE id = ?", (batch,)).fetchone()[0]
+        each = 0 if unlimited else -1
+        booked = _ms(b.get("booked_at")) or _ms(b["at"]) or now()
+        _move(conn, batch, member, "held", each, b["ref"], b.get("detail", ""), booked)
+        if b["state"] == "used":
+            _move(conn, batch, member, "used", 0, b["ref"], b.get("detail", ""), _ms(b["at"]) or booked)
+        elif b["state"] == "returned":
+            _move(conn, batch, member, "returned", -each, b["ref"], b.get("detail", ""),
+                  _ms(b.get("settled_at")) or booked)  # fmt: skip
+        if not unlimited and b["state"] != "returned":
+            spent[b.get("order") or ""] = spent.get(b.get("order") or "", 0) + 1
+        made += 1
+    for o in records.get("orders", []):
+        batch, member = batches.get(o["key"]), ids.get(o["member"])
+        earlier = int(o.get("used") or 0) - spent.get(o["key"], 0)
+        if batch is None or member is None or earlier <= 0:
+            continue
+        paid = _ms(o["paid_at"]) or now()
+        ref = f"demo-earlier-{o['key']}"
+        for _ in range(earlier):
+            _move(conn, batch, member, "held", -1, ref, "Classes before these weeks", paid)
+            _move(conn, batch, member, "used", 0, ref, "Classes before these weeks", paid)
+    return made

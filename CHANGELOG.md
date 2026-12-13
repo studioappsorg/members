@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- **The demo loads classes members have booked.** Demo's `class_bookings` say which class each
+  place in Bookings took from which pack (coming, used or given back), and `orders[].used` how many
+  each pack has used, so a sample member's Credits tab and member area show the same classes as
+  Bookings: Sarah has one class left and one held for Monday's Vinyasa. Classes used before the
+  sample weeks show as one line, "Classes before these weeks".
+
 ## 0.10.0
 
 - **A new member area.** Tabs along the bottom on a phone and down the side on a wider screen,

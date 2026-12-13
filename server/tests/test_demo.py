@@ -129,3 +129,31 @@ def test_sets_what_the_business_sells_and_the_templates(app: TestClient, behind:
     assert got["types"] == ["classes"] and got["words"]["credits"] == "classes"
     templates = {p["name"]: p["template"] for p in app.get(f"{API}/products", headers=person()).json()["data"]}
     assert set(templates.values()) == {"class_pack", "unlimited"}
+
+
+def test_packs_classes_and_the_bookings_that_used_them(app: TestClient, behind: Settings) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    def z(days: float) -> str:
+        return (datetime.now(UTC) + timedelta(days=days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+    provision(app)
+    records = {**DOC["records"]}
+    records["products"] = [{**p, "credits": 10} if p["key"] == "pack-ten" else p for p in records["products"]]
+    records["orders"] = [{"key": "order-x", "member": "daniel", "product": "pack-ten", "amount": 22000,
+                          "paid_at": z(-20), "ends_at": z(70), "used": 4}]  # fmt: skip
+    records["class_bookings"] = [
+        {"member": "daniel", "order": "order-x", "ref": "demo-p1", "at": z(-2), "state": "used", "detail": "Yin"},
+        {"member": "daniel", "order": "order-x", "ref": "demo-p2", "at": z(2), "state": "held", "detail": "Vinyasa"},
+        {"member": "daniel", "order": "order-x", "ref": "demo-p3", "at": z(3), "state": "returned", "detail": "Power"},
+        {"member": "nobody", "order": "order-x", "ref": "demo-p4", "at": z(3), "state": "held"},
+    ]
+    r = app.post(LOAD, json=body(records=records), headers=signed())
+    assert r.status_code == 200, r.text
+    assert r.json()["counts"]["class_bookings"] == 3 and any("demo-p4" in w for w in r.json()["warnings"])
+    email = next(m["email"] for m in DOC["records"]["members"] if m["key"] == "daniel")
+    (daniel,) = [m for m in app.get(f"{API}/members?q={email}", headers=person()).json()["data"] if m["email"] == email]
+    got = app.get(f"{API}/members/{daniel['id']}/credits", headers=person()).json()
+    (line,) = got["balance"]
+    assert line["available"] == 6 and line["held"] == 1  # 10, less 2 earlier, 1 used, 1 booked
+    assert any(h["detail"] == "Classes before these weeks" for h in got["history"])
