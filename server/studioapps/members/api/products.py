@@ -19,6 +19,8 @@ from ..schemas import Long, Medium, Strict
 router = APIRouter(tags=["Products"])
 
 Kind = Literal["membership", "digital", "bundle"]
+KIND = r"^[a-z][a-z0-9-]{0,29}$"
+"""A credit kind: class, workshop, session…"""
 Name = Annotated[str, Field(min_length=1, max_length=200)]
 WebAddress = Annotated[str, Field(max_length=1000, pattern=r"^(https?://\S+)?$")]
 
@@ -33,6 +35,10 @@ class ProductIn(Strict):
     """None: the template's type, or digital."""
     template: Annotated[str, Field(max_length=40)] = ""
     """Which product template it was made from (Settings > Business lists them)."""
+    credits: Annotated[int, Field(ge=0, le=1000)] | None = None
+    """Credits each purchase (or each paid period of a membership) gives. None: the template's."""
+    credits_unlimited: bool | None = None
+    credit_kind: Annotated[str, Field(pattern=KIND)] = "class"
     slug: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9]*(-[a-z0-9]+)*$")] = ""
     summary: Medium = ""
     description: Long = ""
@@ -54,6 +60,10 @@ class ProductPatch(Strict):
     """How many times each file may be downloaded. 0: no limit."""
     download_days: Annotated[int, Field(ge=0, le=3650)] | None = None
     """For how long after getting it. 0: no limit."""
+    credits: Annotated[int, Field(ge=0, le=1000)] | None = None
+    """Credits each purchase (or each paid period) gives. 0: none. Purchases already made keep theirs."""
+    credits_unlimited: bool | None = None
+    credit_kind: Annotated[str, Field(pattern=KIND)] | None = None
 
 
 class PriceIn(Strict):
@@ -104,7 +114,7 @@ def price_view(r: sqlite3.Row) -> dict[str, Any]:
 
 def view(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
     prices = conn.execute("SELECT * FROM prices WHERE product_id = ? ORDER BY position, id", (row["id"],))
-    return {**dict(row), "prices": [price_view(p) for p in prices]}
+    return {**dict(row), "credits_unlimited": bool(row["credits_unlimited"]), "prices": [price_view(p) for p in prices]}
 
 
 def _free_slug(conn: sqlite3.Connection, wanted: str, own: str = "") -> str:
@@ -138,15 +148,20 @@ def add_product(body: ProductIn, conn: Db, who: WriteKey) -> dict[str, Any]:
     template = body.template if body.template != "other" else ""
     if template and template not in business.TEMPLATE_KEYS:
         raise ProblemError(422, "unknown-template", "There's no product template by that name")
-    kind = body.type or next((t["type"] for t in business.TEMPLATES if t["key"] == template), "digital")
+    shape = next((t for t in business.TEMPLATES if t["key"] == template), {})
+    kind = body.type or shape.get("type", "digital")
+    given = shape.get("credits")
+    count = body.credits if body.credits is not None else given if isinstance(given, int) else None
+    unlimited = body.credits_unlimited if body.credits_unlimited is not None else given == "unlimited"
     with transaction(conn):
         product_id = new_id("product")
-        data = {**body.model_dump(), "type": kind, "template": template}
+        data = {**body.model_dump(), "type": kind, "template": template, "credits": count or None,
+                "credits_unlimited": int(unlimited)}  # fmt: skip
         data["slug"] = _free_slug(conn, data["slug"] or slugify(body.name))
         conn.execute(
-            "INSERT INTO products (id, name, slug, type, template, summary, description, image_url, status,"
-            " created_at, updated_at) VALUES (:id, :name, :slug, :type, :template, :summary, :description,"
-            " :image_url, :status, :at, :at)",
+            "INSERT INTO products (id, name, slug, type, template, summary, description, image_url, status, credits,"
+            " credits_unlimited, credit_kind, created_at, updated_at) VALUES (:id, :name, :slug, :type, :template,"
+            " :summary, :description, :image_url, :status, :credits, :credits_unlimited, :credit_kind, :at, :at)",
             {**data, "id": product_id, "at": now()},
         )
         audit.record(conn, who, "product", product_id, "created", {"name": body.name})
@@ -163,9 +178,13 @@ def patch_product(product_id: str, body: ProductPatch, conn: Db, who: WriteKey) 
     with transaction(conn):
         before = dict(get_product(conn, product_id))
         changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-        for limit in ("max_downloads", "download_days"):
+        for limit in ("max_downloads", "download_days", "credits"):
             if limit in changes:
                 changes[limit] = changes[limit] or None
+        if body.credits == 0:
+            changes["credits"] = None
+        if "credits_unlimited" in changes:
+            changes["credits_unlimited"] = int(changes["credits_unlimited"])
         if "slug" in changes and _free_slug(conn, changes["slug"], product_id) != changes["slug"]:
             raise ProblemError(409, "slug-taken", "Another product has that web address")
         if changes:

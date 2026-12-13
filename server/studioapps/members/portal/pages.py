@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import Form
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
-from .. import access, audit, content, courses, deliveries, sessions, storage
+from .. import access, audit, content, courses, credits, deliveries, sessions, storage
 from ..accounts import token_hash
 from ..db import now, transaction
 from ..errors import ProblemError
@@ -41,6 +41,7 @@ def library(ctx: C) -> Response:
         "library.html",
         certs=certs,
         reports=deliveries.mine(ctx.conn, member["id"]),
+        credit_lines=credits.for_member(ctx.conn, member["id"]),
         memberships=[h for h in mine if h["type"] == "membership" and not h["permanent"]],
         purchases=[h for h in mine if not (h["type"] == "membership" and not h["permanent"])],
         past=[{**h, "renew": on_sale(ctx, h["product_id"])} for h in held if h["state"] == "ended"],

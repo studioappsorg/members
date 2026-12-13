@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "parts.html" import session_list, course_cards %}
+{% from "parts.html" import session_list, course_cards, credit_cards %}
 {% block title %}{{ business }}{% endblock %}
 {% block main %}
 <div class="dash">
@@ -7,6 +7,7 @@
 {% if problem %}<div class="problem" role="alert"><strong>A payment didn't go through.</strong> Update your card to keep your access. <form method="post" action="{{ base }}/billing"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--small">Update card</button></form></div>{% endif %}
 <h1>Welcome{{ ' back' if resume }}{% if first %}, {{ first }}{% endif %}</h1>
 {% if look.welcome %}<div class="prose">{{ markdown(look.welcome) }}</div>{% endif %}
+{% if credit_lines %}{{ credit_cards(credit_lines, ctx) }}{% endif %}
 {% if resume %}<a class="card resume" href="{{ base }}/lesson/{{ resume[1].id }}"><span><span class="quiet">Continue where you left off</span><strong>{{ resume[0].row.title }}</strong>{{ resume[1].module }} · {{ resume[1].title }}</span><span class="button" aria-hidden="true">Resume</span></a>{% endif %}
 </div>
 {% if not anything %}<div class="empty dash__hello"><h2>Nothing here yet</h2><p>Anything you buy or are given will be here.</p></div>{% endif %}

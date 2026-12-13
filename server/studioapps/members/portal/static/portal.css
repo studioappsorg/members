@@ -52,3 +52,8 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 @media (min-width: 900px) { main:has(.dash), main:has(.study) { max-width: 1120px; } .dash { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; } .dash__hello { grid-column: 1 / -1; } .dash__main { grid-column: 1; } .dash__side { grid-column: 2; } .dash__side .item { flex-wrap: wrap; } .study { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 2.5rem; align-items: start; } }
 .plain.card { padding: .3rem 1.1rem; }
 .button { display: inline-flex; align-items: center; justify-content: center; }
+.credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; margin: 0 0 1.2rem; }
+.credit { padding: 1rem 1.1rem; }
+.credit p { margin: 0; }
+.credit__count { font-size: 1.05rem; }
+.credit__count strong { font-size: 2rem; line-height: 1.1; margin-right: .25rem; }

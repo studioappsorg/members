@@ -14,7 +14,7 @@ import sqlite3
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from . import clock, tenancy
+from . import clock, credits, tenancy
 from .audit import actor_name
 from .auth import Principal
 from .config import Settings
@@ -79,6 +79,7 @@ def give(
     )
     detail = f"until {ends_at[:10]}" if ends_at else "for good"
     note_event(conn, member_id, product_id, "given", f"{detail}{': ' + note if note else ''}", who, grant_id)
+    credits.for_grant(conn, grant_id)
     if not had and source != "import" and product_id in live_products(conn, member_id):
         events.membership(conn, "member.joined", member_id, product_id)
     return grant_id
@@ -95,6 +96,7 @@ def remove(conn: sqlite3.Connection, grant_id: str, why: str, who: Principal | N
     row = conn.execute("SELECT * FROM grants WHERE id = ? AND removed_at IS NULL", (grant_id,)).fetchone()
     if row is not None:
         conn.execute("UPDATE grants SET removed_at = ? WHERE id = ?", (now(), grant_id))
+        credits.grant_removed(conn, grant_id)
         note_event(conn, row["member_id"], row["product_id"], "removed", why, who, grant_id)
         _maybe_left(conn, row["member_id"], row["product_id"])
 
@@ -143,6 +145,7 @@ def change(
         end = None if permanent else ends_at
         for g in grants:
             conn.execute("UPDATE grants SET ends_at = ?, end_noted = 0 WHERE id = ?", (end, g["id"]))
+            credits.grant_end_moved(conn, g["id"], end)
         what = "made permanent" if permanent else f"now ends {str(ends_at)[:10]}"
         note_event(conn, member_id, product_id, "end changed", f"{what}{': ' + note if note else ''}", who)
 

@@ -121,6 +121,7 @@ export interface Product {
   id: string; name: string; slug: string; type: ProductType; summary: string; description: string; image_url: string;
   status: 'draft' | 'live' | 'archived'; prices: Price[]; members?: number; template: string;
   maker_url: string; max_downloads: number | null; download_days: number | null;
+  credits: number | null; credits_unlimited: boolean; credit_kind: string;
 }
 
 export interface Holding {
@@ -193,3 +194,16 @@ export interface CertTemplate { heading: string; wording: string; signer: string
 export interface ImportResult { members: number; products: Record<string, number>; problems: Array<{ line: number; problem: string }>; problem_count: number; added?: number; given?: number }
 export interface Webhook { id: string; url: string; events: string[]; last: { status: string; last_error: string } | null; secret?: string }
 export interface Delivery { id: string; order_ref: string; title: string; created_at: string; gone_at: string | null; asked_at: string | null }
+
+/** What a member can book with, a line per kind. */
+export interface CreditLine {
+  kind: string; available: number; unlimited: boolean; unlimited_until?: string | null; held: number;
+  next_expiry: string | null; expiring: number;
+}
+
+export interface CreditMove {
+  at: string; action: 'batch' | 'removed' | 'held' | 'used' | 'returned' | 'restored' | 'given' | 'taken'; kind: string;
+  change: number; unlimited: boolean; detail: string; source: string; expires_at: string | null; by: string; note: string; ref: string;
+}
+
+export interface Credits { balance: CreditLine[]; history: CreditMove[] }

@@ -28,3 +28,4 @@
 {% else %}<a class="button button--plain button--small" href="{{ base }}/course/{{ c.row.id }}">Open</a>{% endif %}</li>{% endfor %}
 </ul>
 {% endmacro %}
+{% macro credit_cards(lines, ctx) %}<div class="credits">{% for c in lines %}<div class="card credit"><p class="credit__count">{% if c.unlimited %}<strong>Unlimited</strong> {{ c.what }}{% else %}<strong>{{ c.count }}</strong> {{ c.what }}{% endif %}</p><p class="quiet">{% if c.until %}{% if c.unlimited %}Until {{ ctx.day(c.until) }}{% elif c.count %}{% if c.expiring < c.count %}{{ c.expiring }} {% endif %}Use by {{ ctx.day(c.until) }}{% endif %}{% endif %}{% if c.held %}{{ ' · ' if c.until and (c.unlimited or c.count) }}{{ c.held }} booked{% endif %}</p></div>{% endfor %}</div>{% endmacro %}
