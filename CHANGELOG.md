@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.0
+
+- **A new member area.** Tabs along the bottom on a phone and down the side on a wider screen,
+  which follow what the business sells: Home, Book, Library, Account for classes; Home, Shop,
+  Library, Account for digital products; Home, Sessions, Library, Account for courses.
+- **A home page for each kind of business**, in the business's colour:
+  - Classes: their next class (and whether it's still free to cancel), their classes left with
+    a tick for each, and the next classes to book. A place offered from a waiting list comes
+    first.
+  - Courses: Continue where you left off with progress, the next live session, their courses.
+  - Digital products: what just arrived (a report made for them, or a purchase), their
+    memberships, their library as tiles, and You might like: things on sale they don't have yet.
+  - The owner's choice and order of home sections (Settings > Member area) still apply.
+- **Shop**: everything on sale they don't have, with its price.
+- **Installable as an app** on a phone or computer: each business's member area has its own
+  name, colour and icon, opens full screen from the home screen, starts quickly, and shows the
+  last home page (or "You're offline") without a connection. Pages are only kept while someone
+  is signed in. Browsers that offer installing show an Install button on the home page.
+
 ## 0.9.0
 
 - **Waiting lists in the member area** (with Bookings 0.24.0): a full class with a waiting list

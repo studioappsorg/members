@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Shop · {{ business }}{% endblock %}
+{% block main %}
+<h1>{{ 'Packs and memberships' if ctx.kind == 'classes' else 'Shop' }}</h1>
+{% if not items %}<div class="empty"><p>Nothing new on offer just now.</p></div>{% endif %}
+<ul class="items">{% for p in items %}<li class="item">{% if p.image_url %}<img class="item__picture" src="{{ p.image_url }}" alt="">{% endif %}
+<div class="item__body"><h3>{{ p.name }}</h3><p class="quiet">{% if p.unlimited %}As many classes as you like{% elif p.credits %}{{ p.credits }} {{ 'class' if p.credits == 1 else 'classes' }}{% endif %}{% if p.summary %}{{ ' · ' if p.credits or p.unlimited }}{{ p.summary }}{% endif %}</p></div>
+<strong>{% if p.price.amount %}{{ money(p.price.amount, p.price.currency) }}{% if p.price.interval %}/{{ 'mo' if p.price.interval == 'month' else 'yr' }}{% endif %}{% else %}Free{% endif %}</strong>
+<a class="button button--small" href="{{ base }}/buy/{{ p.slug }}" aria-label="Get {{ p.name }}">Get it</a></li>{% endfor %}</ul>
+{% endblock %}

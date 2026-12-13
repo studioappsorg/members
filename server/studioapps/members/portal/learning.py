@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import Form
 from fastapi.responses import RedirectResponse, Response
 
-from .. import access, certificate, content, courses, credits, events, mailout, sessions, storage
+from .. import access, certificate, content, courses, credits, deliveries, events, mailout, sessions, storage
 from ..db import now, transaction
 from ..errors import ProblemError
 from ..ids import new_id
-from . import C, Csrf, routes, staff_emails, throttled, visitor_ip
+from . import C, Csrf, booking, routes, staff_emails, throttled, visitor_ip
 
 
 def announcements(conn: sqlite3.Connection, member_id: str) -> list[sqlite3.Row]:
@@ -45,7 +46,52 @@ def dashboard(ctx: C) -> Response:
         memberships=[h for h in active if not h["permanent"]],
         credit_lines=credits.for_member(ctx.conn, member["id"]),
         problem=any(h.get("subscription") == "problem" for h in held),
+        kind=ctx.kind, classes=booking.glance(ctx, member),
+        arrived=_arrived(ctx, member["id"], active), suggestions=suggestions(ctx, member["id"]),
     )  # fmt: skip
+
+
+def _arrived(ctx: C, member_id: str, active: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The newest thing they got in the last fortnight: a report made for them, or a purchase."""
+    since = access.iso(datetime.now(UTC) - timedelta(days=14))
+    report = next((d for d in deliveries.mine(ctx.conn, member_id) if d["created_at"] >= since and d["file_id"]
+                   and not d["gone_at"]), None)  # fmt: skip
+    if report is not None:
+        return {"kind": "report", "title": f"Your {report['title']} is ready", "when": report["created_at"],
+                "file_id": report["file_id"]}  # fmt: skip
+    got = sorted((h for h in active if h["starts_at"] and h["starts_at"] >= since and h["type"] != "membership"),
+                 key=lambda h: h["starts_at"], reverse=True)  # fmt: skip
+    if got:
+        return {"kind": "product", "title": got[0]["name"], "when": got[0]["starts_at"], "slug": got[0]["slug"],
+                "summary": got[0]["summary"]}  # fmt: skip
+    return None
+
+
+def suggestions(ctx: C, member_id: str, limit: int = 4) -> list[dict[str, Any]]:
+    """Things on sale they don't have, with their first price."""
+    from ..api.products import price_view
+
+    have = access.live_products(ctx.conn, member_id)
+    out = []
+    for p in ctx.conn.execute("SELECT * FROM products WHERE status = 'live' ORDER BY updated_at DESC"):
+        if p["id"] in have:
+            continue
+        price = ctx.conn.execute(
+            "SELECT * FROM prices WHERE product_id = ? AND active = 1 ORDER BY position, id LIMIT 1", (p["id"],)
+        ).fetchone()
+        if price is None:
+            continue
+        out.append({"name": p["name"], "slug": p["slug"], "summary": p["summary"], "image_url": p["image_url"],
+                    "price": price_view(price), "credits": p["credits"], "unlimited": bool(p["credits_unlimited"])})  # fmt: skip
+        if len(out) >= limit:
+            break
+    return out
+
+
+@routes.get("/shop")
+def shop(ctx: C) -> Response:
+    member = ctx.need()
+    return ctx.page("shop.html", items=suggestions(ctx, member["id"], limit=60))
 
 
 @routes.post("/news/{announcement_id}/dismiss")

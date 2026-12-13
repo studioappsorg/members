@@ -179,7 +179,7 @@ def balance(conn: sqlite3.Connection, member_id: str, at: str | None = None) -> 
     kinds: dict[str, dict[str, Any]] = {}
     for b in _batches(conn, member_id):
         k = kinds.setdefault(b["kind"], {"kind": b["kind"], "available": 0, "unlimited": False, "held": 0,
-                                         "next_expiry": None, "expiring": 0, "batches": []})  # fmt: skip
+                                         "next_expiry": None, "expiring": 0, "batches": [], "total": 0})  # fmt: skip
         k["held"] += holds.get(b["id"], 0)
         if not _usable(b, moment):
             continue
@@ -187,7 +187,9 @@ def balance(conn: sqlite3.Connection, member_id: str, at: str | None = None) -> 
         if b["unlimited"]:
             k["unlimited"] = True
             k["unlimited_until"] = max(filter(None, [k.get("unlimited_until"), b["expires_at"]]), default=None)
-        elif b["left"]:
+        else:
+            k["total"] += int(b["total"])
+        if not b["unlimited"] and b["left"]:
             k["available"] += b["left"]
             if b["expires_at"] and (k["next_expiry"] is None or b["expires_at"] < k["next_expiry"]):
                 k["next_expiry"], k["expiring"] = b["expires_at"], b["left"]
@@ -338,6 +340,7 @@ def for_member(conn: sqlite3.Connection, member_id: str) -> list[dict[str, Any]]
             "unlimited": k["unlimited"], "count": k["available"],
             "what": f"{label(k['kind'])}" if k["unlimited"] else f"{label(k['kind'], k['available'])} left",
             "held": k["held"], "until": k.get("unlimited_until") if k["unlimited"] else k["next_expiry"],
-            "expiring": k["expiring"], "kind": k["kind"],
+            "expiring": k["expiring"], "kind": k["kind"], "total": k["total"],
+            "product": next((b["product"] for b in k["batches"] if b["product"]), ""),
         })  # fmt: skip
     return lines

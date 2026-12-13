@@ -212,3 +212,22 @@ def answer_offer(ctx: C, entry_id: str, what: str, csrf: Csrf = "") -> Response:
                 credits.give_back(ctx.conn, ref, "Couldn't take the place", by="Member area")
         return ctx.go("/book?waiting=gone")
     return ctx.go(f"/book?booked={done['booking_id']}")
+
+
+def glance(ctx: C, member: Any) -> dict[str, Any] | None:
+    """For the home page: their next class and the next few to book (today's, or the next day
+    with classes). None when booking isn't here or Bookings can't be reached just now."""
+    if not ctx.books:
+        return None
+    today = datetime.now(ctx.zone).date()
+    try:
+        mine = _ask(ctx, "classes.mine", {"email": member["email"]})
+        week = _ask(ctx, "classes.upcoming", {"start": today.isoformat(), "days": 7, "tz": str(ctx.zone),
+                                              "email": member["email"]})  # fmt: skip
+    except (NotHere, hubanswers.AskError):
+        return None
+    days = [(d, [s for s in found if not s["booking_id"]]) for d, found in week["days"].items()]
+    first: tuple[str | None, list[dict[str, Any]]] = next(((d, found) for d, found in days if found), (None, []))
+    offers = [w for w in mine.get("waiting", []) if w["status"] == "offered"]
+    return {"next": (mine["places"] or [None])[0], "cutoff": mine.get("cutoff_minutes", 120),
+            "day": _day_name(ctx, first[0]) if first[0] else None, "classes": first[1][:3], "offers": offers}  # fmt: skip

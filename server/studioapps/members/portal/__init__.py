@@ -147,6 +147,46 @@ class Ctx:
         return RedirectResponse(self.base + path, 303)
 
     @property
+    def kind(self) -> str:
+        """What the business sells first (Settings > Business): it shapes the home page and tabs."""
+        from .. import business
+
+        types = business.read(self.conn).types
+        return types[0] if types else ""
+
+    @property
+    def tabs(self) -> list[tuple[str, str, str]]:
+        """The member area's main tabs: (label, path, icon). Bottom tabs on a phone, a side list on
+        a wider screen."""
+        from .. import business
+
+        types = business.read(self.conn).types
+        tabs = [("Home", "/", "home")]
+        if self.books:
+            tabs.append(("Book", "/book", "book"))
+        if "courses" in types or not types:
+            tabs.append(("Sessions", "/sessions", "live"))
+        if {"digital", "community"} & set(types) and not self.books:
+            tabs.append(("Shop", "/shop", "shop"))
+        tabs += [("Library", "/library", "library"), ("Account", "/account", "account")]
+        return tabs
+
+    @property
+    def here(self) -> str:
+        """This page's path inside the member area ("/", "/book/…")."""
+        path = self.request.url.path
+        return path[len(self.base) :] or "/" if path.startswith(self.base) else path
+
+    def on(self, path: str) -> bool:
+        return self.here == "/" if path == "/" else self.here == path or self.here.startswith(path + "/")
+
+    @property
+    def initial(self) -> str:
+        if self.member is None:
+            return ""
+        return ((self.member["name"] or self.member["email"] or "?").strip()[:1] or "?").upper()
+
+    @property
     def books(self) -> bool:
         """Members book classes here: behind StudioHub (with Bookings), for a business that sells
         classes."""
@@ -226,7 +266,7 @@ def error_page(request: Request, status: int, title: str, detail: str) -> Respon
 
 
 def install(app: FastAPI, prefix: str) -> None:
-    from . import booking, buying, learning, pages  # noqa: F401  (they add their pages to `routes`)
+    from . import booking, buying, installable, learning, pages  # noqa: F401  (they add their pages to `routes`)
 
     app.include_router(routes, prefix=f"{prefix}/my")
     app.include_router(routes, prefix=f"{prefix}/a/{{account_id}}/my")
