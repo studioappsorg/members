@@ -180,7 +180,7 @@ export interface Programme {
 }
 export type StepKind = 'video' | 'read' | 'pdf' | 'session';
 export interface Step { id: string; kind: StepKind; title: string; body: string; url: string; file_id: string | null; series_id: string | null }
-export interface LessonInfo { id: string; title: string; required: boolean; preview: boolean; programme_id: string; steps: Step[] }
+export interface LessonInfo { id: string; title: string; required: boolean; preview: boolean; group_post_url: string; programme_id: string; steps: Step[] }
 export interface Occurrence { id: string; slot: string; starts_at: string; ends_at: string; join_url: string; cancelled: boolean; moved: boolean; recording_url: string }
 export interface Series {
   id: string; title: string; description: string; starts: string; timezone: string; minutes: number; repeats: 'none' | 'weekly' | 'fortnightly' | 'monthly';

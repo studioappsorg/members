@@ -21,6 +21,8 @@
 {% if step.id in lesson.done %}<span class="good" role="status">✓ Done</span>{% if after %}<a class="button" href="{{ base }}{{ after }}">Next →</a>{% endif %}
 {% else %}<form method="post" action="{{ base }}/lesson/{{ lesson.id }}/done/{{ step.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button">Mark complete and go on</button></form>{% endif %}
 </div>
+{% set thread = lesson.row.group_post_url or course.row.group_url %}
+{% if thread %}<p class="discuss"><a class="button button--plain" href="{{ thread }}">Discuss in the group</a></p>{% endif %}
 <details class="ask"{{ ' open' if asked }}><summary>Ask a question</summary>
 {% if asked %}<p class="good" role="status">Sent. We'll reply by email.</p>{% endif %}
 <form method="post" action="{{ base }}/lesson/{{ lesson.id }}/ask"><label>Your question (only we see it)<textarea name="question" rows="4" required maxlength="4000"></textarea></label><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Send</button></form></details>

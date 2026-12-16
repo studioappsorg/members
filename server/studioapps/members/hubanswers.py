@@ -27,7 +27,7 @@ from typing import Annotated, Any
 
 from pydantic import EmailStr, Field, ValidationError
 
-from . import credits
+from . import access, credits
 from .config import Settings
 from .db import transaction
 from .errors import ProblemError
@@ -35,7 +35,11 @@ from .schemas import Strict
 
 CALLERS = ["bookings"]
 
+GROUPS = ["groups"]
+
 ANSWERS: list[dict[str, Any]] = [
+    {"name": "access.check", "callers": GROUPS, "summary": "Whether someone has a product, for a paid group"},
+    {"name": "lessons.find", "callers": GROUPS, "summary": "Lessons, to link one in a group's post"},
     {"name": "credits.balance", "callers": CALLERS, "summary": "What a member can book with"},
     {"name": "credits.hold", "callers": CALLERS, "summary": "Hold classes from a member's pack for a booking"},
     {"name": "credits.use", "callers": CALLERS, "summary": "A booking's held classes are spent"},
@@ -48,6 +52,17 @@ Ref = Annotated[str, Field(min_length=1, max_length=200)]
 
 class Who(Strict):
     email: EmailStr
+
+
+class HasIt(Strict):
+    email: EmailStr
+    product: Annotated[str, Field(min_length=1, max_length=100)]
+    """The product's id or web name."""
+
+
+class FindLessons(Strict):
+    q: Annotated[str, Field(max_length=100)] = ""
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
 
 
 class Hold(Strict):
@@ -113,6 +128,27 @@ def answer(conn: sqlite3.Connection, name: str, body: dict[str, Any], caller: st
     if caller not in declared["callers"]:
         raise ProblemError(403, "not-allowed", f"Members doesn't answer {name} for {caller or 'that app'}")
     by = caller.capitalize()
+    if name == "access.check":
+        # Groups opening a paid group: any access counts, paid or free (Groups design §11.2).
+        ask = _parse(HasIt, body)
+        row = conn.execute("SELECT id FROM products WHERE id = ? OR slug = ?", (ask.product, ask.product)).fetchone()
+        if row is None:
+            raise ProblemError(422, "no-product", "There's no such product", ask.product)
+        member = _member(conn, str(ask.email))
+        return {"has_access": member is not None and access.can_use(conn, member["id"], [row["id"]])}
+    if name == "lessons.find":
+        # Groups' "Link a lesson": published courses' lessons. The link opens the lesson in the
+        # member area, which decides whether each reader may see it.
+        ask = _parse(FindLessons, body)
+        words = f"%{ask.q.strip().lower()}%"
+        rows = conn.execute(
+            "SELECT l.id, l.title, p.title AS course FROM lessons l JOIN modules m ON m.id = l.module_id"
+            " JOIN programmes p ON p.id = m.programme_id WHERE p.published = 1"
+            " AND (lower(l.title) LIKE ? OR lower(p.title) LIKE ?) ORDER BY p.title, m.position, l.position LIMIT ?",
+            (words, words, ask.limit),
+        ).fetchall()
+        return {"lessons": [{"id": r["id"], "title": r["title"], "course": r["course"],
+                             "url": f"{portal_url}/lesson/{r['id']}"} for r in rows]}  # fmt: skip
     if name == "credits.balance":
         who = _parse(Who, body)
         member = _member(conn, who.email)

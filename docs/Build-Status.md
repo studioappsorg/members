@@ -30,3 +30,18 @@ Every release in the [plan](Members-iterations.md), 0.1 to 1.0, is built. The fi
 
 - **Payments:** Members keeps its list of payments only because access and refunds depend on it. Ledger keeps the books: tax invoices, credit notes and accounts. Members tells it about each sale and refund with `sale.paid` and `sale.refunded`; what Ledger does with them is for the automations review.
 - **Signing in:** members have a separate sign-in for now. StudioHub's design (6 Dec) has one customer sign-in shared by Members, Groups, Timekeeper and Pages; Members will move to it once it exists. The sign-in is in one place (`portal/__init__.py`).
+
+## Groups (0.13.0, 16 December)
+
+Groups iteration 0.10, the Members side (Groups design §11.2). Checked by `tests/test_groups_side.py`.
+
+| Where | What members see |
+|---|---|
+| Course settings | Its group, picked from Groups behind StudioHub (`groups.list`), or its address pasted |
+| Buy page | "Includes a private group" |
+| The email with the way in | The group and a link to join it |
+| Home page | "Your course has a group" once (Join, or Not now), then Your groups |
+| Every lesson | Discuss in the group: the lesson's own thread if it has one, or the group |
+
+Groups asks Members through StudioHub: `access.check` (paid groups) and `lessons.find` (Link a lesson).
+Not yet: unread counts from Groups on the home page. They need members to share one sign-in with Groups, which waits for Members to move to the shared customer sign-in.

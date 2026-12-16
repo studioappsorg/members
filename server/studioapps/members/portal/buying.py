@@ -10,7 +10,7 @@ from fastapi import Form, Request
 from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import access, billing, paypal, tenancy
+from .. import access, billing, courses, paypal, tenancy
 from ..api.members import find_or_create
 from ..db import connect, transaction
 from ..errors import ProblemError
@@ -49,6 +49,7 @@ def offer(ctx: C, slug: str, price: str = "", ref: str = "", said: str = "") -> 
     owned = held is not None and held["state"] == "active" and (held["permanent"] or held.get("billing") == "charging")
     return ctx.page(
         "buy.html", product=row, offers=offers, owned=owned, ref=ref[:100], refused=said == "refused",
+        groups=courses.groups_of_product(ctx.conn, row["id"]),
         terms=billing.saved_settings(ctx.conn).ask_terms,
     )  # fmt: skip
 
@@ -95,7 +96,8 @@ def _free(ctx: C, price: sqlite3.Row, email: str) -> Response:
             member_id, _new = find_or_create(ctx.conn, email, "", "free")
             member = ctx.conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
             billing.take_free(ctx.conn, price, member_id)
-            send_link(ctx.conn, member, ctx.business, ctx.url, f"{price['name']} is in your library.", f"Your {price['name']} is ready")  # fmt: skip
+            send_link(ctx.conn, member, ctx.business, ctx.url, f"{price['name']} is in your library.", f"Your {price['name']} is ready",
+                      after=courses.groups_words(ctx.conn, price["product_id"]))  # fmt: skip
     return ctx.page("thanks.html", free=True, checking=False, email="")
 
 
