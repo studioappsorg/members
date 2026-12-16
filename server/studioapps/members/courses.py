@@ -221,3 +221,35 @@ def outline(conn: sqlite3.Connection, programme_id: str) -> list[dict[str, Any]]
         out.append({"id": m["id"], "title": m["title"], "lessons": [
             {**dict(x), "required": bool(x["required"]), "preview": bool(x["preview"])} for x in lessons]})  # fmt: skip
     return out
+
+
+# ---------------------------------------------------------------------------
+# Groups: telling members a course has a group (Groups design §11.2)
+
+
+def groups_of_product(conn: sqlite3.Connection, product_id: str) -> list[dict[str, str]]:
+    """The groups of the published courses a product opens: [{"course", "url"}]."""
+    rows = conn.execute(
+        "SELECT p.title, p.group_url FROM unlocks u JOIN programmes p ON p.id = u.target_id"
+        " WHERE u.product_id = ? AND u.kind = 'programme' AND p.published = 1 AND p.group_url != ''"
+        " ORDER BY u.position",
+        (product_id,),
+    ).fetchall()
+    return [{"course": r["title"], "url": r["group_url"]} for r in rows]
+
+
+def groups_words(conn: sqlite3.Connection, product_id: str) -> str:
+    """For the email after someone gets a product: each course's group, with its link."""
+    found = groups_of_product(conn, product_id)
+    if not found:
+        return ""
+    lines = [f"{g['course']} has a group, where you can talk with everyone on the course.\nJoin the group: {g['url']}"
+             for g in found]  # fmt: skip
+    return "\n\n".join(lines)
+
+
+def my_groups(conn: sqlite3.Connection, member_id: str, found: list[Course]) -> tuple[list[Course], list[Course]]:
+    """(every course of theirs with a group, those whose "Your course has a group" card they haven't hidden)."""
+    with_group = [c for c in found if c.row["group_url"]]
+    hidden = {r[0] for r in conn.execute("SELECT programme_id FROM group_cards WHERE member_id = ?", (member_id,))}
+    return with_group, [c for c in with_group if c.row["id"] not in hidden]

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parts.html" import icon %}
 {% block title %}{{ product.name }} · {{ business }}{% endblock %}
 {% block robots %}all{% endblock %}
 {% block main %}
@@ -6,6 +7,7 @@
 {% if product.image_url %}<img class="cover" src="{{ product.image_url }}" alt="">{% endif %}
 <h1>{{ product.name }}</h1>
 {% if product.description %}<div class="prose">{{ markdown(product.description) }}</div>{% elif product.summary %}<p>{{ product.summary }}</p>{% endif %}
+{% if groups %}<p class="includes">{{ icon('people') }} <span>Includes a private group{% if groups|length == 1 %} for {{ groups[0].course }}{% endif %}, where you can talk with everyone on the course.</span></p>{% endif %}
 {% if owned %}<p class="good">You already have this. <a href="{{ base }}/p/{{ product.slug }}">Open it</a></p>
 {% elif not offers %}<p class="quiet">This can't be bought just yet.</p>
 {% else %}{% if refused %}<p class="problem">That payment didn't go through, and you haven't been charged. Try again, or pay another way.</p>{% endif %}

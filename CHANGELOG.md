@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0
+
+For Groups (Groups design §11.2): members always know their course has a group.
+
+- **A course's group.** In a course's settings, pick its group from Groups (behind StudioHub), or
+  paste its address as before. Then members see it:
+  - on the buy page: "Includes a private group";
+  - in the email with the way in: the group and a link to join it;
+  - on their home page: a card, "Your course has a group", until they join or press Not now; and
+    the group under **Your groups**;
+  - in every lesson: **Discuss in the group**, which opens the lesson's own thread in the group if
+    you've given it one (the lesson's Settings tab), or the group.
+- **Groups asks Members**, through StudioHub: `access.check` (whether someone has a product, paid
+  or free, for a paid group) and `lessons.find` (lessons to link in a group's post). Only Groups may
+  ask them.
+
 ## 0.12.1
 
 - **Signing in on a computer or tablet.** On a screen 900px or wider, the sign-in pages (and any

@@ -18,6 +18,8 @@
 </div>
 <p class="install card" data-install><span>Add {{ business }} to your home screen, to open it like an app.</span><button class="button button--small" type="button">Install</button></p>
 <div class="home">
+{% for c in new_groups %}<section class="hero wide group-card"><p class="eyebrow">Your course has a group</p><strong>{{ c.row.title }}</strong><span>Talk with everyone on the course, ask questions and share how you're going.</span>
+  <div class="actions"><a class="button" href="{{ c.row.group_url }}">Join the group</a><form method="post" action="{{ base }}/group-card/{{ c.row.id }}/hide"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button button--plain">Not now</button></form></div></section>{% endfor %}
 {# ---------------------------------------------------------------- classes #}
 {% if kind == 'classes' %}
   {% for w in (classes.offers if classes else []) %}<section class="hero wide"><p class="eyebrow">A place is yours</p><strong>{{ w.title }}</strong><span>{{ ctx.when(w.start_utc) }}. Take it by {{ ctx.when(w.offer_until).split(', ')[-1] }}.</span><div class="actions"><a class="button" href="{{ base }}/book">Take the place</a></div></section>{% endfor %}
@@ -57,6 +59,7 @@
   {% endfor %}
   {% if suggestions %}{{ shelf(suggestions) }}{% endif %}
 {% endif %}
+{% if groups and 'groups' in look.sections %}<section class="wide"><h2>Your groups</h2><ul class="plain card">{% for c in groups %}<li><a href="{{ c.row.group_url }}">{{ icon('people') }} {{ c.row.title }}</a><span class="quiet">Course group</span></li>{% endfor %}</ul></section>{% endif %}
 {% if kind in ('classes', 'courses') and news and 'announcements' in look.sections %}{{ whats_new(news) }}{% endif %}
 {% if not anything and not credit_lines and not classes %}<div class="empty wide"><h2>Nothing here yet</h2><p>Anything you buy or are given will be here.</p>{% if suggestions %}<p><a class="button" href="{{ base }}/shop">See what's on offer</a></p>{% endif %}</div>{% endif %}
 </div>

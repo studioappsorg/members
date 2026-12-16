@@ -36,6 +36,7 @@ def dashboard(ctx: C) -> Response:
     active = [h for h in held if h["state"] == "active"]
     certs = {r["programme_id"]: r["id"] for r in _certificates(ctx, member["id"])}
     in_course = {r[0] for r in ctx.conn.execute("SELECT DISTINCT product_id FROM unlocks WHERE kind = 'programme'")}
+    groups, new_groups = courses.my_groups(ctx.conn, member["id"], found)
     return ctx.page(
         "dashboard.html",
         first=(member["name"] or "").split(" ")[0],
@@ -48,6 +49,7 @@ def dashboard(ctx: C) -> Response:
         problem=any(h.get("subscription") == "problem" for h in held),
         kind=ctx.kind, classes=booking.glance(ctx, member),
         arrived=_arrived(ctx, member["id"], active), suggestions=suggestions(ctx, member["id"]),
+        groups=groups, new_groups=new_groups,
     )  # fmt: skip
 
 
@@ -101,6 +103,17 @@ def dismiss(ctx: C, announcement_id: str, csrf: Csrf = "") -> Response:
         ctx.conn.execute(
             "INSERT OR IGNORE INTO dismissals SELECT ?, id FROM announcements WHERE id = ?",
             (member["id"], announcement_id),
+        )
+    return ctx.go("/")
+
+
+@routes.post("/group-card/{programme_id}/hide")
+def hide_group_card(ctx: C, programme_id: str, csrf: Csrf = "") -> Response:
+    """The one-time "Your course has a group" card: hidden once they've seen it."""
+    member = ctx.change(csrf)
+    with transaction(ctx.conn):
+        ctx.conn.execute(
+            "INSERT OR IGNORE INTO group_cards SELECT ?, id FROM programmes WHERE id = ?", (member["id"], programme_id)
         )
     return ctx.go("/")
 

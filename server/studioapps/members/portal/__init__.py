@@ -368,13 +368,16 @@ def make_link(conn: sqlite3.Connection, member_id: str, url: str, hours: int = 2
     return f"{url}/link/{token}"
 
 
-def send_link(conn: sqlite3.Connection, member: sqlite3.Row, business: str, url: str, intro: str, subject: str) -> None:
-    """Call inside a transaction."""
+def send_link(
+    conn: sqlite3.Connection, member: sqlite3.Row, business: str, url: str, intro: str, subject: str, after: str = ""
+) -> None:
+    """Call inside a transaction. `after`: more to say below the link (a course's group, say)."""
     link = make_link(conn, member["id"], url)
     hello = f"Hello {member['name']}," if member["name"] else "Hello,"
+    more = f"\n\n{after}" if after else ""
     mailout.queue(
         conn, member["email"], subject,
-        f"{hello}\n\n{intro}\n\nOpen your library:\n{link}\n\nThe link works for 24 hours. After that, sign in any"
+        f"{hello}\n\n{intro}\n\nOpen your library:\n{link}{more}\n\nThe link works for 24 hours. After that, sign in any"
         f" time with your email address at:\n{url}/\n\n{business}\n",
     )  # fmt: skip
 

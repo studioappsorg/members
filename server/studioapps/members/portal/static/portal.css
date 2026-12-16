@@ -105,3 +105,8 @@ input.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
 .shelf { display: flex; gap: .7rem; overflow-x: auto; padding-bottom: .3rem; list-style: none; margin: 0; } .shelf li { flex: 0 0 200px; }
 .shelf a { display: grid; gap: .3rem; height: 100%; padding: .9rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; text-decoration: none; color: inherit; }
 .install { display: none; } .install.is-ready { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+/* Groups: a course's group, on the buy page, the home page and in lessons. */
+.includes { display: flex; gap: .6rem; align-items: center; padding: .8rem 1rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.includes .icon { flex: none; color: var(--accent); }
+.group-card .actions form { display: inline; }
+.discuss { margin-top: 1.5rem; }

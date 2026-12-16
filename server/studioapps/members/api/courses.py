@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from pydantic import Field, model_validator
 
 from .. import access, audit, content, courses
@@ -37,6 +37,8 @@ class LessonIn(Strict):
     title: Title
     required: bool = True
     preview: bool = False
+    group_post_url: Annotated[str, Field(max_length=500, pattern=r"^(https?://\S+)?$")] = ""
+    """This lesson's own thread in the course's group. Empty: the group itself."""
 
 
 class StepIn(Strict):
@@ -96,6 +98,24 @@ def add_programme(body: ProgrammeIn, conn: Db, who: WriteKey) -> dict[str, Any]:
         )
         audit.record(conn, who, "programme", id_, "created", {"title": body.title})
     return programme_view(conn, one(conn, "programmes", "Course", id_))
+
+
+@router.get("/programmes/groups", summary="The business's groups, to link one to a course (behind StudioHub)")
+def groups_to_link(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
+    """From Groups, through StudioHub (its `groups.list` answer). Empty on an install of its own:
+    paste the group's address instead."""
+    from .. import hubanswers, tenancy
+    from ..deps import place_of
+
+    settings = request.app.state.settings
+    if not settings.hub:
+        return {"data": [], "hub": False}
+    try:
+        account = tenancy.hub_name(settings, place_of(request).account_id)
+        found = hubanswers.ask(settings, account, "groups", "groups.list", {})
+    except hubanswers.AskError:
+        return {"data": [], "hub": True}
+    return {"data": [g for g in found.get("groups", []) if isinstance(g, dict)], "hub": True}
 
 
 @router.get("/programmes/{programme_id}", summary="One course")
@@ -196,7 +216,8 @@ def add_lesson(module_id: str, body: LessonIn, conn: Db, _: WriteKey) -> dict[st
         one(conn, "modules", "Module", module_id)
         id_ = new_id("lesson")
         conn.execute(
-            "INSERT INTO lessons VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO lessons (id, module_id, title, required, preview, position, group_post_url)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 id_,
                 module_id,
@@ -204,6 +225,7 @@ def add_lesson(module_id: str, body: LessonIn, conn: Db, _: WriteKey) -> dict[st
                 body.required,
                 body.preview,
                 next_position(conn, "lessons", "module_id", module_id),
+                body.group_post_url,
             ),
         )
     return lesson_view(conn, one(conn, "lessons", "Lesson", id_))
@@ -226,8 +248,8 @@ def put_lesson(lesson_id: str, body: LessonIn, conn: Db, _: WriteKey) -> dict[st
     with transaction(conn):
         one(conn, "lessons", "Lesson", lesson_id)
         conn.execute(
-            "UPDATE lessons SET title = ?, required = ?, preview = ? WHERE id = ?",
-            (body.title, body.required, body.preview, lesson_id),
+            "UPDATE lessons SET title = ?, required = ?, preview = ?, group_post_url = ? WHERE id = ?",
+            (body.title, body.required, body.preview, body.group_post_url, lesson_id),
         )
     return lesson_view(conn, one(conn, "lessons", "Lesson", lesson_id))
 

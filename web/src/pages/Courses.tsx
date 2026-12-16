@@ -88,13 +88,22 @@ function Settings({ c, onSaved }: { c: Programme; onSaved: () => void }) {
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<typeof v>) => { setV({ ...v, ...patch }); setSaved(false); };
   const { busy, error, onSubmit } = useSubmit(async () => { await api(`/programmes/${id}`, 'PUT', v); setSaved(true); onSaved(); });
+  const [groups] = useLoad(() => api<{ data: GroupChoice[]; hub: boolean }>('/programmes/groups'));
+  const choices = groups.state === 'ready' ? groups.data.data : [];
   return (
     <form class="card form-card" onSubmit={onSubmit}>
       <h2>About the course</h2>
       {error && <Notice tone="error">{error}</Notice>}
       {saved && <Notice tone="success">Saved.</Notice>}
       <div class="form-grid"><Field label="Title" value={v.title} onValue={(title) => set({ title })} required />
-        <Field label="Group link (optional)" type="url" value={v.group_url} onValue={(group_url) => set({ group_url })} hint="Where members of this course talk to each other." /></div>
+        {choices.length > 0 ? (
+          <Select label="Its group" value={v.group_url} onValue={(group_url) => set({ group_url })}
+                  options={[['', 'No group'], ...choices.map((g): [string, string] => [g.url, `${g.name}${g.access === 'paid' ? '' : ` (${g.access})`}`]),
+                            ...(v.group_url && !choices.some((g) => g.url === v.group_url) ? [[v.group_url, v.group_url] as [string, string]] : [])]}
+                  hint="From Groups. Members are told about it on the buy page, in their email, on their home page and in every lesson." />
+        ) : (
+          <Field label="Group link (optional)" type="url" value={v.group_url} onValue={(group_url) => set({ group_url })} hint="Where members of this course talk to each other, e.g. a group in Groups. Members are told about it on the buy page, in their email, on their home page and in every lesson." />
+        )}</div>
       <TextArea label="What it's about" value={v.summary} onValue={(summary) => set({ summary })} />
       <Select label="Lessons open" value={v.pacing} onValue={(p) => set({ pacing: p as Programme['pacing'] })} options={[['open', 'All at once'], ['drip', 'A module at a time, on a schedule'], ['sequential', 'Each when the one before is done']]} />
       {v.pacing === 'drip' && <Field label="Days between modules" type="number" value={String(v.drip_days)} onValue={(n) => set({ drip_days: Number(n) || 1 })} />}
@@ -105,6 +114,8 @@ function Settings({ c, onSaved }: { c: Programme; onSaved: () => void }) {
     </form>
   );
 }
+
+interface GroupChoice { id: string; name: string; url: string; access: string }
 
 interface Standing { id: string; name: string; done: number; of: number; complete: boolean; at: string }
 
@@ -130,7 +141,8 @@ export function LessonPage({ id }: { id: string }) {
 }
 
 function LessonBody({ lesson, files, series, portal, reload }: { lesson: LessonInfo; files: FileInfo[]; series: Series[]; portal: string; reload: () => void }) {
-  const [v, setV] = useState({ title: lesson.title, required: lesson.required, preview: lesson.preview });
+  const [v, setV] = useState({ title: lesson.title, required: lesson.required, preview: lesson.preview, group_post_url: lesson.group_post_url ?? '' });
+  const [thread, setThread] = useState(lesson.group_post_url ?? '');
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useTitle(lesson.title);
@@ -175,6 +187,9 @@ function LessonBody({ lesson, files, series, portal, reload }: { lesson: LessonI
           <Checkbox label="Needed to finish the course" checked={v.required} onChecked={(required) => save({ required })} />
           <Checkbox label="Free preview" checked={v.preview} onChecked={(preview) => save({ preview })} hint="Anyone can see its videos and words without signing in." />
           {v.preview && <p class="small">Share it: <CopyText text={`${portal}/try/${lesson.id}`} /></p>}
+          <Field label="Its thread in the course's group (optional)" type="url" value={thread} onValue={setThread}
+                 hint="A post's address in Groups. Discuss in the group opens it; empty opens the group." />
+          {thread !== v.group_post_url && <div><Button variant="primary" onClick={() => save({ group_post_url: thread.trim() })}>Save the thread</Button></div>}
         </section>],
       ]} />
     </>

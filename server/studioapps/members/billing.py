@@ -397,11 +397,14 @@ def _buyer(
     return member_id
 
 
-def _welcome(at: Place, member_id: str, product: str, extras: list[str]) -> None:
+def _welcome(at: Place, member_id: str, product: str, extras: list[str], product_id: str = "") -> None:
+    from . import courses
+
     member = at.conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
     also = f" You also get {' and '.join(extras)}." if extras else ""
     portal.send_link(
-        at.conn, member, at.business, at.url, f"Thank you. {product} is in your library.{also}", f"Your {product} is ready"
+        at.conn, member, at.business, at.url, f"Thank you. {product} is in your library.{also}", f"Your {product} is ready",
+        after=courses.groups_words(at.conn, product_id) if product_id else "",
     )  # fmt: skip
 
 
@@ -477,7 +480,7 @@ def deliver(at: Place, price: sqlite3.Row, order_id: str, member_id: str, ref: s
         return
     ends = access.utc_in(days=price["access_days"]) if price["access_days"] else None
     grant_id = access.give(conn, member_id, price["product_id"], "stripe", ends, order_id=order_id)
-    _welcome(at, member_id, price["name"], include(conn, member_id, price["product_id"], grant_id))
+    _welcome(at, member_id, price["name"], include(conn, member_id, price["product_id"], grant_id), price["product_id"])
 
 
 def _order_made(at: Place, product: sqlite3.Row, order_id: str, member_id: str, ref: str) -> None:
@@ -517,7 +520,7 @@ def _subscription(at: Place, stripe_id: str, price: sqlite3.Row, member_id: str)
         (sub_id, stripe_id, member_id, price["product_id"], price["id"], grant_id, access.iso(until),
          price["payments"] if price["kind"] == "plan" else None, now()),
     )  # fmt: skip
-    _welcome(at, member_id, price["name"], include(conn, member_id, price["product_id"], grant_id))
+    _welcome(at, member_id, price["name"], include(conn, member_id, price["product_id"], grant_id), price["product_id"])
     made: sqlite3.Row = conn.execute("SELECT * FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()
     return made
 
