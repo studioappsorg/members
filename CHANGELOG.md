@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0
+
+- **Each member's own look.** On their Account page, under **How it looks**, members choose light,
+  dark or match my device; a light and a dark background (Linen, White or Mist; Navy, Charcoal or
+  Black); and a colour: the business's own, one of twelve, or one they pick. Every choice shows at
+  once and is saved straight away. It's the same control, colours and sums as StudioHub's
+  Appearance, so buttons, links and highlights are always readable (WCAG AA) on the background.
+- The look is kept on the member's record and in their browser, so it follows them to their other
+  devices, and to **Groups** on the same address (Groups 1.1.0 or later). The newest choice wins.
+- Members who never choose see the member area as before, in the business's colour.
+- The member area's colours for buttons, links and highlights now come from three shared colours
+  (`--on-accent`, `--accent-text`, `--accent-soft`), so a light business colour such as amber gets
+  dark text on its buttons rather than white.
+- The installed app (PWA) fetches the new styles once (its cache is now `members-2`).
+
 ## 0.13.0
 
 For Groups (Groups design §11.2): members always know their course has a group.

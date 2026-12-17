@@ -459,7 +459,7 @@ def save_zone(conn: sqlite3.Connection, member_id: str, tz: str) -> None:
 
 @routes.get("/static/{name}")
 def static(name: str) -> Response:
-    if name not in ("portal.css", "portal.js"):
+    if name not in ("portal.css", "portal.js", "look.js"):
         raise ProblemError(404, "not-found", "Not found")
     return FileResponse(HERE / "static" / name, headers={"Cache-Control": "public, max-age=600"})
 

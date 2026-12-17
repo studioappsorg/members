@@ -17,6 +17,7 @@ from . import (
     C,
     Csrf,
     check_code,
+    looks,
     routes,
     save_zone,
     send_code,
@@ -160,7 +161,7 @@ def account(ctx: C) -> Response:
         " WHERE o.member_id = ? AND o.amount > 0 ORDER BY o.id DESC LIMIT 100",
         (member["id"],),
     ).fetchall()
-    return ctx.page("account.html", orders=orders)
+    return ctx.page("account.html", orders=orders, looks=looks, mine=looks.chosen(member["look"]))
 
 
 @routes.post("/account")
@@ -169,6 +170,35 @@ def save_account(ctx: C, name: Text = "", csrf: Csrf = "") -> Response:
     with transaction(ctx.conn):
         ctx.conn.execute("UPDATE members SET name = ? WHERE id = ?", (" ".join(name.split())[:200], member["id"]))
     return ctx.go("/account")
+
+
+@routes.post("/look")
+def save_look(
+    ctx: C,
+    csrf: Csrf = "",
+    look: Text = "",
+    mode: Text = "",
+    light: Text = "",
+    dark: Text = "",
+    accent: Text = "",
+    custom: Text = "",
+) -> Response:
+    """The member's own look, from the account page: packed by look.js, or as a plain form."""
+    member = ctx.change(csrf)
+    if not look:
+        chosen = custom.lstrip("#").lower() if accent == "custom" else accent
+        look = f"{mode}.{light}.{dark}.{chosen}.{looks.stamp()}"
+    if not looks.valid(look):
+        raise ProblemError(422, "look", "That look isn't one of the choices")
+    with transaction(ctx.conn):
+        ctx.conn.execute("UPDATE members SET look = ? WHERE id = ?", (look, member["id"]))
+    if ctx.request.headers.get("X-Requested-With") == "fetch":
+        return Response(status_code=204)
+    response = ctx.go("/account")
+    response.set_cookie(
+        looks.COOKIE, look, max_age=31536000, path="/", samesite="lax", secure=ctx.request.url.scheme == "https"
+    )
+    return response
 
 
 # ---------------------------------------------------------------------------
