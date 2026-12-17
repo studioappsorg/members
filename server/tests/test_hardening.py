@@ -37,6 +37,7 @@ def test_every_change_needs_the_form_token(client: TestClient, settings: Setting
         "certificate/x/name",
         "report/x/again",
         "tz",
+        "look",
     ):
         for token in ("", "wrong", "ключ"):
             assert client.post(f"/my/{path}", data={"csrf": token, "name": "X"}).status_code == 403, path

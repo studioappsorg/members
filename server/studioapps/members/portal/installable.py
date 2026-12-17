@@ -103,9 +103,9 @@ def icon_png(ctx: C, size: int) -> Response:
 
 
 WORKER = """// The member area's service worker: quick starts, and something to see without a connection.
-const KEEP = 'members-1';
+const KEEP = 'members-2';
 const BASE = self.location.pathname.replace(/\\/sw\\.js$/, '');
-const SHELL = [BASE + '/static/portal.css', BASE + '/static/portal.js', BASE + '/icon.svg', BASE + '/offline'];
+const SHELL = [BASE + '/static/portal.css', BASE + '/static/portal.js', BASE + '/static/look.js', BASE + '/icon.svg', BASE + '/offline'];
 const PAGES = [BASE + '/', BASE + '/book', BASE + '/library'];
 
 self.addEventListener('install', (e) => {

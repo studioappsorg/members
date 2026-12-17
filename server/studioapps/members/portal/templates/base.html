@@ -1,5 +1,5 @@
 {% from "parts.html" import icon %}<!doctype html>
-<html lang="en">
+<html lang="en" data-accent="{{ look.accent }}"{% if member and not ctx.viewer %} data-look="{{ member.look }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,10 +11,11 @@
   <link rel="apple-touch-icon" href="{{ base }}/icon-180.png">
   <meta name="apple-mobile-web-app-title" content="{{ business }}">
   <link rel="stylesheet" href="{{ base }}/static/portal.css">
-  <style>:root { --accent: {{ look.accent }}; }</style>
+  <style>:root { --accent: {{ look.accent }}; --business: {{ look.accent }}; }</style>
+  <script src="{{ base }}/static/look.js"></script>
   <script src="{{ base }}/static/portal.js" defer></script>
 </head>
-<body class="{{ 'is-in' if member else 'is-out' }}" data-base="{{ base }}"{% if member and not ctx.viewer %} data-zone="{{ member.timezone }}" data-csrf="{{ csrf }}"{% endif %}>
+<body class="{{ 'is-in' if member else 'is-out' }}" data-base="{{ base }}"{% if member and not ctx.viewer %} data-zone="{{ member.timezone }}" data-csrf="{{ csrf }}" data-look-url="{{ base }}/look"{% endif %}>
 <a class="skip" href="#main">Skip to the page</a>
 {% if ctx.viewer %}<p class="viewing" role="status">You're seeing what {{ member.name or member.email }} sees. Nothing can be changed here.</p>{% endif %}
 <header class="top">

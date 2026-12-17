@@ -31,7 +31,7 @@ _PARTS = {
 def export(conn: sqlite3.Connection, member_id: str) -> dict[str, Any]:
     """Everything kept about a member. (Staff's own notes aren't given to the member.)"""
     m = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
-    you = {k: m[k] for k in ("email", "name", "timezone", "created_at", "last_seen_at")}
+    you = {k: m[k] for k in ("email", "name", "timezone", "look", "created_at", "last_seen_at")}
     return {"you": you} | {part: [dict(r) for r in conn.execute(sql, (member_id,))] for part, sql in _PARTS.items()}
 
 
