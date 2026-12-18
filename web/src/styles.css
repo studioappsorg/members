@@ -144,14 +144,14 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Login and setup --------------------------------------------------- */
 
-.auth { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+.auth { display: grid; place-items: center; min-height: calc(100 * var(--ui-vh, 1vh)); padding: 24px; }
 .auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
 .auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
 /* Behind StudioHub its bar takes --studiohub-bar at the top of the page (unset otherwise). */
-.shell { display: flex; flex-direction: column; min-height: calc(100vh - var(--studiohub-bar, 0px)); }
+.shell { display: flex; flex-direction: column; min-height: calc(calc(100 * var(--ui-vh, 1vh)) - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -352,7 +352,7 @@ textarea.code {
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: calc(100vh - var(--studiohub-bar, 0px)); height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: calc(calc(100 * var(--ui-vh, 1vh)) - var(--studiohub-bar, 0px)); height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 
 .editor__bar {
@@ -408,7 +408,7 @@ textarea.code {
   .editor__bar { flex-wrap: wrap; }
   .editor__body { grid-template-columns: 1fr; }
   .splitter { display: none; }
-  .editor__canvas { height: 70vh; }
+  .editor__canvas { height: calc(70 * var(--ui-vh, 1vh)); }
   .editor__panel--left, .editor__panel--right { border: 0; border-top: 1px solid var(--ui-border); }
 }
 
@@ -587,7 +587,7 @@ li.is-archived { opacity: .6; }
 /* ---- Search, filters, import, duplicates ------------------------------------- */
 
 .global-search__menu {
-  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(440px, 90vw); max-height: 70vh; overflow-y: auto;
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(440px, calc(90 * var(--ui-vw, 1vw))); max-height: calc(70 * var(--ui-vh, 1vh)); overflow-y: auto;
   background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); padding: 4px;
 }
 .chip--saved { display: inline-flex; align-items: center; padding: 0; overflow: hidden; }
@@ -767,12 +767,12 @@ tr.is-link:hover td { background: var(--ui-surface-hover); }
   .tabform > .ui-tabpage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .tabform > .ui-tabpage > .ui-tabpage__page { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin: 0 -24px; padding: 0 24px 14px; }
   /* The editor fills the tab, and scrolls inside. */
-  .tabform .writer { height: calc(100dvh - var(--studiohub-bar, 0px) - 260px); min-height: 220px; overflow-y: auto; }
+  .tabform .writer { height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px) - 260px); min-height: 220px; overflow-y: auto; }
   .tabform .writer .milkdown .ProseMirror { min-height: 0; padding: 24px 60px; }
 }
 @media (min-width: 761px) {
   /* A lesson's step: the same, with Save always in view. */
-  .form-card .writer { height: calc(100dvh - var(--studiohub-bar, 0px) - 420px); min-height: 200px; overflow-y: auto; }
+  .form-card .writer { height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px) - 420px); min-height: 200px; overflow-y: auto; }
   .form-card .writer .milkdown .ProseMirror { min-height: 0; padding: 20px 60px; }
 }
 @media (min-width: 761px) and (max-width: 1399px) {
@@ -810,7 +810,7 @@ tr.is-link:hover td { background: var(--ui-surface-hover); }
 }
 
 /* A record opened from a list, in a box over it (recordbox.tsx). */
-.ui-modal.box-record { width: min(1080px, 96vw); height: min(860px, 92dvh); }
+.ui-modal.box-record { width: min(1080px, calc(96 * var(--ui-vw, 1vw))); height: min(860px, calc(92 * var(--ui-vh, 1dvh))); }
 .ui-modal.box-record[open] { display: flex; flex-direction: column; }
 .box-record .ui-modal__body { padding-top: 4px; }
 .box-record .crumbs { display: none; }

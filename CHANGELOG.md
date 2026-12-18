@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0
+
+- **Fits the screen it's on**, as AstrologyStudio does: Members scales itself to the window, a
+  little smaller on a small laptop (down to 80%) and larger on a big screen (up to 140%), so a
+  screen shows in full with nothing cut off and no empty space around it. It follows the window as
+  you resize it. Phones keep their own size, and printing is always at 100%.
+- **Text size**, in StudioHub's Appearance: Fit to screen (the standard), or a set 90%, 100%, 115%
+  or 130%, for that device. Members follows it.
+- Uses @studioapps/ui 0.7.0.
+
 ## 0.14.0
 
 - **Each member's own look.** On their Account page, under **How it looks**, members choose light,
